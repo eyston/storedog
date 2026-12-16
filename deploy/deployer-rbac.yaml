@@ -1,0 +1,36 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: storedog-deploy, namespace: storedog}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, services]
+    verbs: [get, create, patch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: storedog-deploy, namespace: storedog}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: storedog-deploy}
+subjects:
+  - kind: User
+    name: storedog-deploy@${PROJECT_ID}.iam.gserviceaccount.com
+    apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: storedog-deploy, namespace: fake-traffic}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: storedog-deploy, namespace: fake-traffic}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: storedog-deploy}
+subjects:
+  - kind: User
+    name: storedog-deploy@${PROJECT_ID}.iam.gserviceaccount.com
+    apiGroup: rbac.authorization.k8s.io
