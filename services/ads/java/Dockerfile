@@ -23,6 +23,6 @@ ENV APP_HOME=/usr/app/ \
     POSTGRES_HOST=postgres
 
 WORKDIR $APP_HOME
-COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
+COPY --from=temp_build_image /usr/app/build/libs/store-ads.jar store-ads.jar
 
 ENTRYPOINT ["java", "-jar", "store-ads.jar"]

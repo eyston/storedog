@@ -13,7 +13,7 @@ export interface Advertisement {
 // Advertisement banner
 function Ad() {
   const [data, setData] = useState<Advertisement | null>(null)
-  const [isLoading, setLoading] = useState(false)
+  const [isLoading, setLoading] = useState(true)
   const adsPath = process.env.NEXT_PUBLIC_ADS_ROUTE || `/services/ads`
 
   const getRandomArbitrary = useCallback((min: number, max: number) => {
@@ -22,14 +22,12 @@ function Ad() {
 
   const fetchAd = useCallback(async () => {
     setLoading(true)
-    const flag = (await codeStash('error-tracking', { file: config })) || false
-    console.log(adsPath)
-    const headers = {
-      'X-Throw-Error': `${flag}`,
-      'X-Error-Rate': process.env.NEXT_PUBLIC_ADS_ERROR_RATE || '0.25',
-    }
-
     try {
+      const flag = (await codeStash('error-tracking', { file: config })) || false
+      const headers = {
+        'X-Throw-Error': `${flag}`,
+        'X-Error-Rate': process.env.NEXT_PUBLIC_ADS_ERROR_RATE || '0.25',
+      }
       console.log('ads path', adsPath)
       // Add cache-busting parameter to ensure fresh data
       const timestamp = Date.now()
@@ -48,9 +46,9 @@ function Ad() {
       const selectedAd = sortedAds[adIndex]
       console.log('Selected ad:', selectedAd)
       setData(selectedAd)
-      setLoading(false)
     } catch (e) {
       console.error(e)
+    } finally {
       setLoading(false)
     }
   }, [adsPath, getRandomArbitrary, setData, setLoading])
@@ -76,8 +74,8 @@ function Ad() {
 
   if (isLoading)
     return (
-      <div className="flex flex-row justify-center h-10 advertisment-wrapper">
-        AD HERE
+      <div className="py-4" role="status" aria-label="Loading advertisement">
+        <div className="mx-auto w-full max-w-[728px] aspect-[728/90]" />
       </div>
     )
   if (!data)

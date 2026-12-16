@@ -2,6 +2,20 @@
 
 Storedog is a storefront for apparel and accessories. Shoppers browse the catalog, add products to a cart, apply discounts, and check out. This repository contains the Next.js storefront, the Rails commerce API, and the services they run with.
 
+## Production
+
+Open [Storedog](https://storedog.eyston.net/products) and sign in with your work Google account. Google Identity-Aware Proxy (IAP) controls access to the storefront and its API routes.
+
+Storedog runs on Google Kubernetes Engine (GKE). The storefront, Rails API, workers and databases run in the `storedog` namespace. Puppeteer runs in `fake-traffic` and shops through the same Nginx service as a browser. PostgreSQL and Redis use persistent disks.
+
+With `kubectl` connected to the production cluster, forward the internal storefront to your laptop:
+
+```sh
+KUBECTL_PORT_FORWARD_WEBSOCKETS=false kubectl -n storedog port-forward --address=127.0.0.1 svc/service-proxy 18081:80
+```
+
+Keep the command running and open [the catalog](http://127.0.0.1:18081/products). To follow automated purchases, run `kubectl -n fake-traffic logs -f deployment/puppeteer` and look for `Checkout complete`. See the [GKE deployment guide](./deploy/README.md) to provision the cluster or release a change.
+
 ## Run the store locally
 
 From the repository root, with Docker and Compose running:
