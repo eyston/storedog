@@ -1,0 +1,79 @@
+x-tracing: &tracing
+  DD_TRACE_ENABLED: "true"
+  DD_AGENT_HOST: datadog-agent
+  DD_ENV: ${DD_ENV:-local}
+  DD_VERSION: ${DD_VERSION:-dev}
+  DD_LOGS_INJECTION: "true"
+
+services:
+  datadog-agent:
+    image: registry.datadoghq.com/agent:7
+    networks: [storedog-network]
+    environment:
+      DD_API_KEY: ${DD_API_KEY:?Set the Astra Test API key}
+      DD_SITE: datadoghq.com
+      DD_ENV: ${DD_ENV:-local}
+      DD_APM_ENABLED: "true"
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_PROCESS_CONFIG_PROCESS_COLLECTION_ENABLED: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+
+  frontend:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-frontend"}]'
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-frontend
+      NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN: ${DD_RUM_CLIENT_TOKEN:?Set the Storedog browser client token}
+      NEXT_PUBLIC_DD_ENV: ${DD_ENV:-local}
+      NEXT_PUBLIC_DD_VERSION: ${DD_VERSION:-dev}
+
+  backend:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"storedog-backend"}]'
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-backend
+
+  worker:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"storedog-worker"}]'
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-worker
+
+  discounts:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"storedog-discounts"}]'
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-discounts
+
+  ads:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"java","service":"storedog-ads"}]'
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-ads
+
+  postgres:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"postgresql","service":"storedog-postgres"}]'
+    command: ["postgres", "-c", "config_file=/postgresql.conf", "-c", "logging_collector=off", "-c", "log_destination=stderr", "-c", "log_min_duration_statement=-1"]
+
+  redis:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"redis","service":"storedog-redis"}]'
+
+  puppeteer:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-puppeteer"}]'
+
+  service-proxy:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nginx","service":"storedog-nginx"}]'

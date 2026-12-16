@@ -24,7 +24,12 @@ spec:
       app: store-dbm
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/store-dbm.logs: '[{"source":"python","service":"storedog-dbm"}]'
       labels:
+        tags.datadoghq.com/env: storedog
+        tags.datadoghq.com/service: storedog-dbm
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-dbm
         team: database
     spec:
@@ -41,6 +46,18 @@ spec:
           ports:
             - containerPort: 7595
           env:
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_SERVICE
+              value: storedog-dbm
+            - name: DD_ENV
+              value: storedog
+            - name: DD_VERSION
+              value: "${SD_TAG}"
+            - name: DD_LOGS_INJECTION
+              value: "true"
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

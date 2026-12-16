@@ -245,3 +245,5 @@ Check the logs for cluster components (if issues persist):
 # Storage Provisioner Logs
 kubectl logs -n local-path-storage -l app=local-path-provisioner
 ```
+
+Set up the [Datadog Agent and required frontend RUM token](../DATADOG.md#kubernetes) before applying the workloads.
