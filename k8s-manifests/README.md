@@ -99,6 +99,7 @@ The deployment process uses several environment variables to template image loca
 | Variable                      | Description                                 | Example                        |
 |-------------------------------|---------------------------------------------|---------------------------------|
 | `REGISTRY_URL`                | Container registry base URL                 | `localhost:5000`               |
+| `DD_ENV`                      | Datadog environment tag                     | `storedog-dev`                  |
 | `SD_TAG`                      | Storedog image tag/version                  | `latest`                       |
 | `ENABLE_SSL`                  | Enables TLS on the `service-proxy` (nginx) pod. `true` or `false` | `true`           |
 
@@ -113,6 +114,7 @@ The Storedog manifest files use two variables to set the container registry URL 
 ```bash
 export REGISTRY_URL=localhost:5000
 export SD_TAG=latest
+export DD_ENV=storedog-dev
 ```
 
 If you publish the images to your own registry, set `REGISTRY_URL` and `SD_TAG` to the location and tag you pushed.
@@ -195,6 +197,41 @@ The following command sets variables and deploys Puppeteer.
 ```bash
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
+
+## Datadog
+
+For an existing cluster Agent installation, merge the [Helm values](./datadog-values.yaml) into its configuration. For a new one, provision a Secret named `datadog-secret` with a key named `api-key` in the Agent namespace through your secret manager, then install the [official chart](https://docs.datadoghq.com/containers/kubernetes/installation/) with the values file. Replace the site if your organization uses another Datadog site.
+
+```sh
+helm upgrade --install datadog datadog --repo https://helm.datadoghq.com \
+  --namespace monitoring -f k8s-manifests/datadog-values.yaml
+```
+
+The Agent collects container metrics and annotated application logs. Tracers send to their local node on TCP 8126. Restrict that port to trusted workloads. PostgreSQL writes rotating JSON files, so its sidecar forwards new records from the existing log volume to stdout.
+
+After creating the application namespaces and before rolling out the workloads, enable the tracers in each namespace that runs Storedog services. Adjust the namespace names to match your deployment.
+
+```sh
+for namespace in storedog fake-traffic; do
+  kubectl create configmap storedog-observability --namespace "$namespace" \
+    --from-literal=DD_TRACE_ENABLED=true --from-literal=DD_LOGS_INJECTION=true \
+    --from-literal='node_options=--require dd-trace/init' \
+    --from-literal='java_tool_options=-javaagent:/opt/dd-java-agent.jar' \
+    --dry-run=client -o yaml | kubectl apply -f -
+done
+```
+
+For RUM, configure the browser application in the storefront namespace using its public client token. The frontend incorporates these settings during the Next.js build at pod startup.
+
+```sh
+kubectl create configmap storedog-browser --namespace storedog \
+  --from-literal=NEXT_PUBLIC_DD_RUM_APPLICATION_ID="$DD_RUM_APPLICATION_ID" \
+  --from-literal=NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN="$DD_RUM_CLIENT_TOKEN" \
+  --from-literal=NEXT_PUBLIC_DD_SITE="${DD_SITE:-datadoghq.com}" \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Build the images from this revision, set `REGISTRY_URL`, `SD_TAG` and `DD_ENV`, and deploy through your usual release process. See [Verify a rollout](../README.md#verify-a-rollout) for the checkout and telemetry checks.
 
 ## Troubleshooting
 

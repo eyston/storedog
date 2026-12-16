@@ -22,7 +22,13 @@ spec:
       app: postgres
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/postgres-json.logs: '[{"source":"postgresql","service":"storedog-postgres"}]'
+        ad.datadoghq.com/postgres.logs: '[{"source":"postgresql","service":"storedog-postgres"}]'
       labels:
+        tags.datadoghq.com/service: storedog-postgres
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: postgres
     spec:
       containers:
@@ -49,7 +55,19 @@ spec:
               mountPath: /var/lib/postgresql/data
             - name: shared-pg-logs
               mountPath: /var/log/pg_log
+        # Postgres rotates its operational JSON logs on the existing PVC.
+        - name: postgres-json
+          image: cr.fluentbit.io/fluent/fluent-bit:4.2.3
+          args: ["-R", "/fluent-bit/etc/parsers.conf", "-i", "tail", "-p", "Path=/var/log/pg_log/*.json", "-p", "Parser=json", "-p", "DB=/positions/tail.db", "-o", "stdout", "-p", "Format=json_lines"]
+          volumeMounts:
+            - name: shared-pg-logs
+              mountPath: /var/log/pg_log
+              readOnly: true
+            - name: log-positions
+              mountPath: /positions
       volumes:
+        - name: log-positions
+          emptyDir: {}
         - name: shared-pg-logs
           persistentVolumeClaim:
             claimName: shared-pg-logs

@@ -1,5 +1,5 @@
 # Add to docker-compose.dev.yml or docker-compose.yml.
-x-rails-tracing: &rails-tracing
+x-tracing: &tracing
   DD_AGENT_HOST: datadog
   DD_TRACE_ENABLED: "true"
   DD_LOGS_INJECTION: "true"
@@ -30,37 +30,53 @@ services:
 
   backend:
     environment:
-      <<: *rails-tracing
+      <<: *tracing
       DD_SERVICE: storedog-backend
     labels:
       com.datadoghq.ad.logs: '[{"source":"ruby","service":"storedog-backend"}]'
 
   worker:
     environment:
-      <<: *rails-tracing
+      <<: *tracing
       DD_SERVICE: storedog-worker
     labels:
       com.datadoghq.ad.logs: '[{"source":"ruby","service":"storedog-worker"}]'
 
   frontend:
     environment:
+      <<: *tracing
+      DD_SERVICE: storedog-frontend-server
+      NODE_OPTIONS: --require dd-trace/init
       NEXT_PUBLIC_DD_RUM_APPLICATION_ID: ${DD_RUM_APPLICATION_ID:-}
       NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN: ${DD_RUM_CLIENT_TOKEN:-}
       NEXT_PUBLIC_DD_SITE: ${DD_SITE:-datadoghq.com}
       NEXT_PUBLIC_DD_ENV: ${DD_ENV:-storedog-dev}
       NEXT_PUBLIC_DD_VERSION: ${DD_VERSION:-local}
     labels:
-      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-frontend"}]'
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-frontend-server"}]'
 
   service-proxy:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-nginx
+      ADS_B_PERCENT: ${ADS_B_PERCENT:-0}
+      ADS_B_UPSTREAM: ${ADS_B_UPSTREAM:-ads-python:3030}
     labels:
       com.datadoghq.ad.logs: '[{"source":"nginx","service":"storedog-nginx"}]'
 
   discounts:
+    command: ddtrace-run flask run --port=2814 --host=0.0.0.0
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-discounts
     labels:
       com.datadoghq.ad.logs: '[{"source":"python","service":"storedog-discounts"}]'
 
   ads:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-ads
+      JAVA_TOOL_OPTIONS: -javaagent:/opt/dd-java-agent.jar
     labels:
       com.datadoghq.ad.logs: '[{"source":"java","service":"storedog-ads"}]'
 
@@ -75,8 +91,46 @@ services:
       com.datadoghq.ad.logs: '[{"source":"redis","service":"storedog-redis"}]'
 
   puppeteer:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-shopper
+      NODE_OPTIONS: --require dd-trace/init
     labels:
       com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-shopper"}]'
+
+  ads-python:
+    profiles: [ads-python]
+    build: ./services/ads/python
+    command: ddtrace-run flask run --host=0.0.0.0 --port=3030
+    networks: [storedog-network]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-ads-python
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"storedog-ads-python"}]'
+
+  dbm:
+    profiles: [dbm]
+    build: ./services/dbm
+    command: ddtrace-run gunicorn --bind 0.0.0.0:7595 dbm:app
+    networks: [storedog-network]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-dbm
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"storedog-dbm"}]'
 
 volumes:
   datadog_run:

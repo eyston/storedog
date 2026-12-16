@@ -13,14 +13,43 @@ spec:
       app: puppeteer
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/puppeteer.logs: '[{"source":"nodejs","service":"storedog-shopper"}]'
       labels:
+        tags.datadoghq.com/service: storedog-shopper
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: puppeteer
         team: frontend
     spec:
       containers:
         - name: puppeteer
           image: ${REGISTRY_URL}/puppeteer:${SD_TAG}
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-shopper
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: NODE_OPTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-observability
+                  key: node_options
+                  optional: true
             - name: STOREDOG_URL
               # Change namespace as needed
               value: "http://service-proxy.storedog.svc.cluster.local"

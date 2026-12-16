@@ -24,7 +24,12 @@ spec:
       app: store-ads
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/ads.logs: '[{"source":"java","service":"storedog-ads"}]'
       labels:
+        tags.datadoghq.com/service: storedog-ads
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-ads
         team: advertisements
     spec:
@@ -33,7 +38,31 @@ spec:
           image: ${REGISTRY_URL}/ads-java:${SD_TAG}
           ports:
             - containerPort: 3030
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-ads
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: JAVA_TOOL_OPTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-observability
+                  key: java_tool_options
+                  optional: true
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

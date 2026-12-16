@@ -7,6 +7,10 @@ ENV STOREDOG_URL=http://service-proxy:80 \
 USER pptruser
 WORKDIR /home/pptruser
 
+# Install separately from the base image's matching Puppeteer and browser.
+RUN npm install --prefix /home/pptruser/tracing --no-audit --no-fund dd-trace@5.141.0
+ENV NODE_PATH=/home/pptruser/tracing/node_modules
+
 COPY ./scripts/puppeteer.sh .
 COPY ./scripts/puppeteer.js .
 

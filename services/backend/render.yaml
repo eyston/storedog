@@ -6,9 +6,10 @@ databases:
 services:
   - type: web
     name: spree
-    env: ruby
+    runtime: ruby
+    rootDir: services/backend
     buildCommand: "./bin/render-build.sh"
-    startCommand: "bundle exec puma -C config/puma.rb"
+    startCommand: 'DD_VERSION="$RENDER_GIT_COMMIT" bundle exec puma -C config/puma.rb'
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -20,3 +21,33 @@ services:
         value: 'spree@example.com'
       - key: ADMIN_PASSWORD
         value: 'spree123'
+      - key: DD_TRACE_ENABLED
+        value: "true"
+      - key: DD_LOGS_INJECTION
+        value: "true"
+      - key: DD_SERVICE
+        value: storedog-backend
+      - key: DD_ENV
+        value: storedog-render
+      - key: DD_AGENT_HOST
+        fromService:
+          type: pserv
+          name: storedog-datadog
+          property: host
+
+  - type: pserv
+    name: storedog-datadog
+    runtime: image
+    image:
+      url: registry.datadoghq.com/agent:7
+    envVars:
+      - key: DD_API_KEY
+        sync: false
+      - key: DD_SITE
+        value: datadoghq.com
+      - key: DD_APM_ENABLED
+        value: "true"
+      - key: DD_APM_NON_LOCAL_TRAFFIC
+        value: "true"
+      - key: DD_HOSTNAME
+        value: storedog-render-agent

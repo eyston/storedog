@@ -794,22 +794,17 @@ for (let i = 0; i < 8; i++) {
     // randomly select a session to run
     const session = Math.floor(Math.random() * 4);
     console.log('running session', session + 1);
-    switch (session) {
-      case 0:
-        (() => mainSession())();
-        break;
-      case 1:
-        (() => secondSession())();
-        break;
-      case 2:
-        (() => thirdSession())();
-        break;
-      case 3:
-        (() => fourthSession())();
-        break;
-      default:
-        (() => mainSession())();
-        break;
+    const run = [mainSession, secondSession, thirdSession, fourthSession][session];
+    if (process.env.DD_TRACE_ENABLED === 'true') {
+      const tracer = require('dd-trace');
+      tracer.trace('shopper.session', { resource: run.name }, (span) => {
+        const record = { message: 'Starting shopper session', session: run.name };
+        tracer.inject(span.context(), require('dd-trace/ext/formats').LOG, record);
+        console.log(JSON.stringify(record));
+        return run();
+      });
+    } else {
+      run();
     }
   }, 1000 * i);
 }

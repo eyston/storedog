@@ -7,6 +7,13 @@ RUN apt-get update \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
+ARG TARGETARCH
+ARG NGINX_VERSION
+RUN curl --fail --silent --show-error --location --retry 3 \
+    "https://github.com/DataDog/nginx-datadog/releases/download/v1.31.0/ngx_http_datadog_module-${TARGETARCH}-${NGINX_VERSION}.so.tgz" -o /tmp/dd-nginx.tgz \
+    && tar xzf /tmp/dd-nginx.tgz -C /usr/lib/nginx/modules \
+    && rm /tmp/dd-nginx.tgz
+
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY default.conf.template /etc/nginx/conf.d/default.conf.template
 COPY status.conf /etc/nginx/conf.d/status.conf

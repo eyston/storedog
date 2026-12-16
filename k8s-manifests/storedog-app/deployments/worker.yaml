@@ -12,7 +12,12 @@ spec:
       app: store-worker
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/worker.logs: '[{"source":"ruby","service":"storedog-worker"}]'
       labels:
+        tags.datadoghq.com/service: storedog-worker
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-worker
         team: backend
     spec:
@@ -24,7 +29,25 @@ spec:
         - name: worker
           image: ${REGISTRY_URL}/backend:${SD_TAG}
           command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-worker
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             - name: WORKER
               value: "true"
             - name: REDIS_URL

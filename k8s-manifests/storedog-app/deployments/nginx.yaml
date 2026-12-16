@@ -28,7 +28,12 @@ spec:
       app: service-proxy
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/service-proxy.logs: '[{"source":"nginx","service":"storedog-nginx"}]'
       labels:
+        tags.datadoghq.com/service: storedog-nginx
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: service-proxy
         team: edge
     spec:
@@ -40,7 +45,25 @@ spec:
           ports:
             - containerPort: 80
             - containerPort: 443
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-nginx
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             - name: NGINX_RESOLVER
               value: "kube-dns.kube-system.svc.cluster.local"
             - name: ENABLE_SSL

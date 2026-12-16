@@ -24,7 +24,12 @@ spec:
       app: store-discounts
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/discounts.logs: '[{"source":"python","service":"storedog-discounts"}]'
       labels:
+        tags.datadoghq.com/service: storedog-discounts
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-discounts
         team: discounts
     spec:
@@ -37,7 +42,26 @@ spec:
           image: ${REGISTRY_URL}/discounts:${SD_TAG}
           ports:
             - containerPort: 2814
+          args: ["ddtrace-run", "flask", "run", "--host=0.0.0.0", "--port=2814"]
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-discounts
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

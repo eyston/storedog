@@ -24,7 +24,12 @@ spec:
       app: store-backend
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/backend.logs: '[{"source":"ruby","service":"storedog-backend"}]'
       labels:
+        tags.datadoghq.com/service: storedog-backend
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-backend
         team: backend
     spec:
@@ -37,7 +42,25 @@ spec:
           image: ${REGISTRY_URL}/backend:${SD_TAG}
           ports:
             - containerPort: 4000
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-backend
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             - name: REDIS_URL
               valueFrom:
                 configMapKeyRef:

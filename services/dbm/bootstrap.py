@@ -2,6 +2,9 @@ from flask import Flask
 from flask_cors import CORS
 from models import Items, Preorder_Items, db
 from faker import Faker
+import logging
+import json_log_formatter
+from flask.logging import default_handler
 import random
 import os
 
@@ -14,6 +17,9 @@ DB_HOST = os.environ['POSTGRES_HOST']
 def create_app():
     """Create a Flask application"""
     app = Flask(__name__)
+    if os.getenv("DD_LOGS_INJECTION") == "true":
+        default_handler.setFormatter(json_log_formatter.VerboseJSONFormatter())
+        app.logger.setLevel(logging.INFO)
     CORS(app)
     app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://' + \
         DB_USERNAME + ':' + DB_PASSWORD + '@' + DB_HOST + '/' + DB_USERNAME

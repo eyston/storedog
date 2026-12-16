@@ -24,6 +24,7 @@ COPY . .
 USER root
 
 # Default environment variables
+ENV DD_TRACE_ENABLED=false
 ENV FLASK_APP=discounts.py \
     POSTGRES_HOST=postgres \
     POSTGRES_PORT=5432 \

@@ -2,6 +2,21 @@
 # Fail on any error
 set -e
 
+mkdir -p /etc/nginx/observability/modules
+if [ "${DD_TRACE_ENABLED:-false}" = true ]; then
+    echo 'load_module /usr/lib/nginx/modules/ngx_http_datadog_module.so;' > /etc/nginx/observability/modules/datadog.conf
+    cat > /etc/nginx/observability/logging.conf <<'NGINX'
+log_format correlated '$remote_addr - $remote_user [$time_local] "$request" '
+                      '$status $body_bytes_sent "$http_referer" '
+                      '"$http_user_agent" "$http_x_forwarded_for" '
+                      'dd.trace_id="$datadog_trace_id" dd.span_id="$datadog_span_id"';
+access_log /var/log/nginx/access.log correlated;
+NGINX
+else
+    rm -f /etc/nginx/observability/modules/datadog.conf
+    echo 'access_log /var/log/nginx/access.log main;' > /etc/nginx/observability/logging.conf
+fi
+
 # Use 127.0.0.11 as the default resolver for Docker Compose
 export NGINX_RESOLVER=${NGINX_RESOLVER:-127.0.0.11}
 # Set the default ADS_A_UPSTREAM to the Java ads service

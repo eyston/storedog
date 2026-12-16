@@ -8,7 +8,7 @@ spec:
       targetPort: 7595
       name: http
   selector:
-    app: dbm
+    app: store-dbm
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -24,7 +24,12 @@ spec:
       app: store-dbm
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/store-dbm.logs: '[{"source":"python","service":"storedog-dbm"}]'
       labels:
+        tags.datadoghq.com/service: storedog-dbm
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-dbm
         team: database
     spec:
@@ -40,7 +45,26 @@ spec:
           image: ${REGISTRY_URL}/dbm:${SD_TAG}
           ports:
             - containerPort: 7595
+          args: ["ddtrace-run", "gunicorn", "--bind", "0.0.0.0:7595", "dbm:app"]
+          envFrom:
+            - configMapRef:
+                name: storedog-observability
+                optional: true
           env:
+            - name: DD_SERVICE
+              value: storedog-dbm
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

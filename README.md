@@ -34,6 +34,8 @@ The browser enters through Nginx on port 8080. Nginx sends page requests to Next
 
 ## Run with Datadog
 
+### Docker Compose
+
 Add the [Datadog overlay](./docker-compose.datadog.yml) to either Compose file. Supply the Agent’s `DD_API_KEY` in your shell or untracked `.env`. Set `DD_SITE` for your organization (defaults to `datadoghq.com`) and choose `DD_ENV` for this deployment (defaults to `storedog-dev`). For browser RUM, also supply the Browser application's `DD_RUM_APPLICATION_ID` and public `DD_RUM_CLIENT_TOKEN`. The frontend reads those values when Next.js builds or starts.
 
 ```sh
@@ -47,16 +49,26 @@ If you already ran the development stack before adding the browser SDK, refresh 
 docker compose -f docker-compose.dev.yml -f docker-compose.datadog.yml up -d --no-deps --force-recreate --renew-anon-volumes frontend
 ```
 
+The optional `ads-python` and `dbm` profiles use the same Agent. To exercise Python ads, enable its profile and set `ADS_B_PERCENT` to a nonzero percentage. For the product ticker, enable the `dbm` profile and its [frontend feature flag](./services/frontend/featureFlags.config.json).
+
+### Kubernetes and Render
+
+For Kubernetes, install the node Agents and enable tracing in the application namespaces before rolling out the new images. The manifests include log sources and service tags for the base workloads and the optional ads/DBM workloads. See the [Kubernetes setup](./k8s-manifests/README.md#datadog).
+
+The [Render Blueprint](./services/backend/render.yaml) deploys the standalone Rails service, its database and a private APM Agent. Set the Agent's secret API key when creating the Blueprint, choose the correct Datadog site, and deploy the Rails service and Agent in the same region. To collect Render-managed resource metrics and logs, a workspace administrator must connect the [Render metrics stream](https://render.com/docs/metrics-streams#datadog) and [Render log stream](https://docs.datadoghq.com/integrations/render/). The metrics stream requires a Pro workspace or higher. Check service CPU/memory in the Render metrics stream, `source:render` in Logs Explorer, and `env:storedog-render service:storedog-backend` in Trace Explorer.
+
+### Verify a rollout
+
 Complete a purchase, then use the deployment time and environment to check what arrived:
 
 | Signal | What to look for |
 | --- | --- |
-| Infrastructure | In Metrics Explorer, graph `avg:container.cpu.usage{env:storedog-dev} by {compose_service}` and `avg:container.memory.usage{env:storedog-dev} by {compose_service}`. Look for separate lines for the backend, frontend, and database. |
+| Infrastructure | In Metrics Explorer, graph `avg:container.cpu.usage{env:storedog-dev} by {compose_service}` and `avg:container.memory.usage{env:storedog-dev} by {compose_service}`. Look for separate lines for backend, frontend, and database. On Kubernetes, filter by `kube_namespace` and group by `kube_container_name`. |
 | Logs | In Logs Explorer, search `env:storedog-dev service:storedog-backend` for the checkout request. Open the linked trace. Other containers have their own service names in the overlay. Postgres streams its JSON log files from the shared volume. |
-| APM | In Trace Explorer, search `env:storedog-dev service:storedog-backend @http.url:*checkout/complete*` and open a Rails request to see its database calls. Sidekiq jobs report as `storedog-worker`. |
+| APM | In Trace Explorer, search `env:storedog-dev service:storedog-backend @http.url:*checkout/complete*` and follow the request through the NGINX proxy to Rails and its database calls. Visit the storefront home page for Node.js SSR, ads and discounts traces. Sidekiq jobs report as `storedog-worker` and Puppeteer sessions as `storedog-shopper`. Exercise any enabled optional workload separately. |
 | Browser RUM | In RUM Explorer, search `env:storedog-dev service:storedog-frontend @type:resource @resource.url_path:*/checkout/complete`. Open a shopper’s request and follow the trace to the backend. |
 
-Replace `storedog-dev` in the queries if you chose another environment. For logs, APM, and RUM, narrow the results to the new release with the `version` tag where available.
+Replace `storedog-dev` in the queries if you chose another environment. For NGINX access log correlation, enable the [NGINX log pipeline and trace/span remappers](https://docs.datadoghq.com/tracing/trace_collection/proxy_setup/nginx/#step-2-configure-the-log-pipeline-to-parse-the-trace-and-span-ids) in your organization. For logs, APM, and RUM, narrow the results to the new release with the `version` tag where available.
 
 ## Everyday development
 

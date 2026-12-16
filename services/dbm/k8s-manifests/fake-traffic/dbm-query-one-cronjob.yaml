@@ -8,6 +8,13 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            tags.datadoghq.com/service: dbm-query-one
+            tags.datadoghq.com/env: "${DD_ENV}"
+            tags.datadoghq.com/version: "${SD_TAG}"
+          annotations:
+            ad.datadoghq.com/dbm-query-one.logs: '[{"source":"postgresql","service":"dbm-query-one"}]'
         spec:
           containers:
           - name: dbm-query-one

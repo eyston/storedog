@@ -19,6 +19,7 @@ COPY . .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Set default Flask app and development environment
+ENV DD_TRACE_ENABLED=false
 ENV FLASK_APP=ads.py
 ENV POSTGRES_PASSWORD=postgres
 ENV POSTGRES_USER=postgres

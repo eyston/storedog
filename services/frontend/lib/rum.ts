@@ -21,6 +21,6 @@ export function initBrowserRum() {
     sessionSampleRate: 100,
     sessionReplaySampleRate: 0,
     defaultPrivacyLevel: 'mask',
-    allowedTracingUrls: [window.location.origin + '/services/backend/'],
+    allowedTracingUrls: [window.location.origin + '/services/', window.location.origin + '/api/'],
   })
 }
