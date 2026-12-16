@@ -1,0 +1,19 @@
+services:
+  agent:
+    image: registry.datadoghq.com/agent:7
+    pid: host
+    cgroup: host
+    networks: [storedog-network]
+    environment:
+      DD_API_KEY: ${DD_API_KEY:?Set DD_API_KEY for the Datadog Agent}
+      DD_SITE: datadoghq.com
+      DD_ENV: ${DD_ENV:-local}
+      DD_APM_ENABLED: "true"
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "false"
+      DD_LOGS_CONFIG_DOCKER_CONTAINER_USE_FILE: "false"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /sys/fs/cgroup:/host/sys/fs/cgroup:ro

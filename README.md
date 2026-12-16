@@ -4,6 +4,8 @@ Storedog is a storefront for apparel and accessories. Shoppers browse the catalo
 
 ## Run the store locally
 
+Before starting either Compose stack, set `DD_API_KEY` and `DD_CLIENT_TOKEN` in the ignored root `.env` file. Use an Astra Test API key for the Agent and the public client token from [Storedog RUM](https://app.datadoghq.com/rum/application/01b8c911-cc43-4f28-a136-62e1e05a0e0a/manage) for the browser. Only the client token belongs in browser code. Without it, RUM logs a warning and stays disabled. Rebuild the frontend after changing browser settings.
+
 From the repository root, with Docker and Compose running:
 
 ```sh
@@ -40,7 +42,7 @@ The [development Compose file](./docker-compose.dev.yml) mounts the frontend and
 docker compose -f docker-compose.dev.yml logs -f frontend backend
 ```
 
-Compose supplies defaults for local development. See the [environment template](./.env.template) when you need an override. Set `STOREDOG_URL` to change where the automated shoppers go. Its default, `http://service-proxy:80`, is the address they use **inside** the Compose network.
+Compose supplies defaults for local application settings. See the [environment template](./.env.template) when you need an override. Set `STOREDOG_URL` to change where the automated shoppers go. Its default, `http://service-proxy:80`, is the address they use **inside** the Compose network.
 
 The [frontend feature flags](./services/frontend/featureFlags.config.json) can reproduce a failing banner ad, intermittent API errors, or a product thumbnail that ignores clicks. The optional `dbm` flag enables a product ticker backed by a long-running query. It also requires the [DBM service](./services/dbm/README.md).
 
@@ -65,3 +67,12 @@ provision_ssl_certificate: true
 ```
 
 See the [Kubernetes setup guide](./k8s-manifests/README.md) for cluster deployment, including how to run with HTTP on a local cluster.
+
+## Verify Datadog
+
+The [Docker Agent](https://docs.datadoghq.com/containers/docker/) sees the Docker host (the Linux VM on Colima) and its containers through the Docker socket, host PID namespace and cgroups. Use a trusted host. Both Compose stacks default to `env:local` and `version:dev`. Set `DD_ENV` and `DD_VERSION` to distinguish deployments.
+
+1. Run `docker compose -f docker-compose.dev.yml exec datadog agent status` for development. Check the forwarder, logs and APM sections and confirm host and container metrics in Infrastructure.
+2. Follow a checkout with sample data. In Logs Explorer check `env:local` for each service, including Puppeteer, Redis, Nginx and PostgreSQL. PostgreSQL now writes to stderr instead of rotating JSON files. Only explicitly labeled containers opt into [log collection](https://docs.datadoghq.com/logs/log_collection/).
+3. In [APM](https://docs.datadoghq.com/tracing/trace_collection/) check frontend, backend, worker, ads and discounts after exercising their routes and jobs. The optional Python ads and DBM images also preload tracing. When run separately, provide DD_AGENT_HOST, DD_SERVICE, DD_ENV and DD_VERSION and configure container log collection.
+4. In [Browser RUM](https://docs.datadoghq.com/real_user_monitoring/setup/install/) check Storedog views and same-origin API requests for linked traces. Sessions are sampled at 100% and replay is off.

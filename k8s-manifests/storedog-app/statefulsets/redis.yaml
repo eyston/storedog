@@ -25,7 +25,12 @@ spec:
       app: redis
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/redis.logs: '[{"source":"redis","service":"redis"}]'
       labels:
+        tags.datadoghq.com/env: storedog
+        tags.datadoghq.com/version: "${SD_TAG}"
+        tags.datadoghq.com/service: redis
         app: redis
         team: database
     spec:

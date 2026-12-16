@@ -1,0 +1,9 @@
+datadog:
+  site: datadoghq.com
+  apiKeyExistingSecret: datadog-secret
+  logs:
+    enabled: true
+    containerCollectAll: false
+  apm:
+    portEnabled: true
+    socketEnabled: false

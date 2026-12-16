@@ -2,6 +2,17 @@
 
 This directory contains all the Kubernetes manifests for deploying the Storedog application.
 
+## Datadog
+
+Build and publish the changed service images under a new `SD_TAG`. Install the [Datadog Helm chart](https://docs.datadoghq.com/containers/kubernetes/installation/?tab=helm) once per cluster. If an Agent already runs, integrate these values into its release. Provision a Secret named `datadog-secret` with key `api-key` in the Agent namespace using your secret manager.
+
+```sh
+helm upgrade --install datadog datadog --repo https://helm.datadoghq.com \
+  --namespace datadog -f k8s-manifests/datadog-values.yaml
+```
+
+Allow application pods to reach their own node on TCP 8126 and restrict external access to that port. Export `DD_CLIENT_TOKEN` from the [Storedog browser application](https://app.datadoghq.com/rum/application/01b8c911-cc43-4f28-a136-62e1e05a0e0a/manage) before the envsubst steps below. Next.js builds at container startup. Verify with the [checkout procedure](../README.md#verify-datadog) using `env:storedog`.
+
 ## Directory Structure
 
 The manifests are split into logical groups and subdirectories as follows:

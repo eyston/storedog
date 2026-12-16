@@ -20,3 +20,5 @@ tenacity==6.2.0
 urllib3==2.8.0
 Werkzeug==3.1.9
 JSON-log-formatter==0.5.2
+
+ddtrace>=3,<4
