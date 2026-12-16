@@ -1,4 +1,3 @@
-import fetch from 'node-fetch'
 import { formatCart } from '@lib/api/cart'
 import { CheckoutBase, UpdateCheckout } from '@customTypes/checkout'
 

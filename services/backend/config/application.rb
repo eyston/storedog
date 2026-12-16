@@ -5,6 +5,7 @@ require 'rails/all'
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
+require 'datadog/auto_instrument' if ENV['DD_TRACE_ENABLED'] == 'true'
 
 module SpreeStarter
   class Application < Rails::Application

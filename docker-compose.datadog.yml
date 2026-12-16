@@ -1,0 +1,82 @@
+# Add to docker-compose.dev.yml or docker-compose.yml.
+x-rails-tracing: &rails-tracing
+  DD_AGENT_HOST: datadog
+  DD_TRACE_ENABLED: "true"
+  DD_LOGS_INJECTION: "true"
+  DD_ENV: ${DD_ENV:-storedog-dev}
+  DD_VERSION: ${DD_VERSION:-local}
+
+services:
+  datadog:
+    image: registry.datadoghq.com/agent:7
+    pid: host
+    cgroup: host
+    networks: [storedog-network]
+    environment:
+      DD_API_KEY: ${DD_API_KEY:?Supply the Datadog Agent API key}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_TAGS: "env:${DD_ENV:-storedog-dev}"
+      DD_DOCKER_LABELS_AS_TAGS: '{"com.docker.compose.project":"compose_project","com.docker.compose.service":"compose_service"}'
+      DD_APM_ENABLED: "true"
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_LOGS_ENABLED: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - datadog_run:/opt/datadog-agent/run
+      - postgres_logs:/var/log/pg_log:ro
+
+  backend:
+    environment:
+      <<: *rails-tracing
+      DD_SERVICE: storedog-backend
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"storedog-backend"}]'
+
+  worker:
+    environment:
+      <<: *rails-tracing
+      DD_SERVICE: storedog-worker
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"storedog-worker"}]'
+
+  frontend:
+    environment:
+      NEXT_PUBLIC_DD_RUM_APPLICATION_ID: ${DD_RUM_APPLICATION_ID:-}
+      NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN: ${DD_RUM_CLIENT_TOKEN:-}
+      NEXT_PUBLIC_DD_SITE: ${DD_SITE:-datadoghq.com}
+      NEXT_PUBLIC_DD_ENV: ${DD_ENV:-storedog-dev}
+      NEXT_PUBLIC_DD_VERSION: ${DD_VERSION:-local}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-frontend"}]'
+
+  service-proxy:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nginx","service":"storedog-nginx"}]'
+
+  discounts:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"storedog-discounts"}]'
+
+  ads:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"java","service":"storedog-ads"}]'
+
+  postgres:
+    labels:
+      com.datadoghq.ad.logs: >-
+        [{"type":"file","path":"/var/log/pg_log/*.json","source":"postgresql","service":"storedog-postgres"},
+         {"type":"docker","source":"postgresql","service":"storedog-postgres"}]
+
+  redis:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"redis","service":"storedog-redis"}]'
+
+  puppeteer:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"storedog-shopper"}]'
+
+volumes:
+  datadog_run:

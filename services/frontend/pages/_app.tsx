@@ -5,10 +5,13 @@ import 'keen-slider/keen-slider.min.css'
 import { FC, useEffect } from 'react'
 import type { AppProps } from 'next/app'
 import { CartProvider } from '@lib/CartContext'
+import { initBrowserRum } from '@lib/rum'
 
 import { Head } from '@components/common'
 import { ManagedUIContext } from '@components/ui/context'
 import ErrorBoundary from '@components/ErrorBoundary'
+
+initBrowserRum()
 
 const Noop: FC = ({ children }) => <>{children}</>
 

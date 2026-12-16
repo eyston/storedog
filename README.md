@@ -32,6 +32,32 @@ The browser enters through Nginx on port 8080. Nginx sends page requests to Next
 | Routing between the browser and services | [Nginx routes](./services/nginx/default.conf.template) |
 | The automated shopper’s journey | [Puppeteer script](./services/puppeteer/scripts/puppeteer.js) |
 
+## Run with Datadog
+
+Add the [Datadog overlay](./docker-compose.datadog.yml) to either Compose file. Supply the Agent’s `DD_API_KEY` in your shell or untracked `.env`. Set `DD_SITE` for your organization (defaults to `datadoghq.com`) and choose `DD_ENV` for this deployment (defaults to `storedog-dev`). For browser RUM, also supply the Browser application's `DD_RUM_APPLICATION_ID` and public `DD_RUM_CLIENT_TOKEN`. The frontend reads those values when Next.js builds or starts.
+
+```sh
+export DD_VERSION=$(git rev-parse --short HEAD)
+docker compose -f docker-compose.dev.yml -f docker-compose.datadog.yml up -d --build
+```
+
+If you already ran the development stack before adding the browser SDK, refresh the frontend’s anonymous `node_modules` volume after the build:
+
+```sh
+docker compose -f docker-compose.dev.yml -f docker-compose.datadog.yml up -d --no-deps --force-recreate --renew-anon-volumes frontend
+```
+
+Complete a purchase, then use the deployment time and environment to check what arrived:
+
+| Signal | What to look for |
+| --- | --- |
+| Infrastructure | In Metrics Explorer, graph `avg:container.cpu.usage{env:storedog-dev} by {compose_service}` and `avg:container.memory.usage{env:storedog-dev} by {compose_service}`. Look for separate lines for the backend, frontend, and database. |
+| Logs | In Logs Explorer, search `env:storedog-dev service:storedog-backend` for the checkout request. Open the linked trace. Other containers have their own service names in the overlay. Postgres streams its JSON log files from the shared volume. |
+| APM | In Trace Explorer, search `env:storedog-dev service:storedog-backend @http.url:*checkout/complete*` and open a Rails request to see its database calls. Sidekiq jobs report as `storedog-worker`. |
+| Browser RUM | In RUM Explorer, search `env:storedog-dev service:storedog-frontend @type:resource @resource.url_path:*/checkout/complete`. Open a shopper’s request and follow the trace to the backend. |
+
+Replace `storedog-dev` in the queries if you chose another environment. For logs, APM, and RUM, narrow the results to the new release with the `version` tag where available.
+
 ## Everyday development
 
 The [development Compose file](./docker-compose.dev.yml) mounts the frontend and Rails source into their containers. Next.js runs in development mode. To watch both sides of a request while you work:

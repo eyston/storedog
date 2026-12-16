@@ -1,4 +1,3 @@
-import fetch from 'node-fetch'
 import { Cart } from '@customTypes/cart'
 
 const SPREE_URL_CLIENTSIDE = process.env.NEXT_PUBLIC_SPREE_CLIENT_HOST
