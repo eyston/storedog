@@ -9,10 +9,10 @@ Storedog runs on Google Kubernetes Engine (GKE). The storefront, Rails API, work
 With `kubectl` connected to the production cluster, forward the internal storefront to your laptop:
 
 ```sh
-kubectl -n storedog port-forward svc/service-proxy 8080:80
+KUBECTL_PORT_FORWARD_WEBSOCKETS=false kubectl -n storedog port-forward --address=127.0.0.1 svc/service-proxy 18081:80
 ```
 
-Open [the catalog](http://localhost:8080/products). To follow automated purchases, run `kubectl -n fake-traffic logs -f deployment/puppeteer` and look for `Checkout complete`. See the [GKE deployment guide](./deploy/README.md) to provision the cluster or release a change.
+Keep the command running and open [the catalog](http://127.0.0.1:18081/products). To follow automated purchases, run `kubectl -n fake-traffic logs -f deployment/puppeteer` and look for `Checkout complete`. See the [GKE deployment guide](./deploy/README.md) to provision the cluster or release a change.
 
 ## Run the store locally
 
