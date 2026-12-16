@@ -24,7 +24,7 @@ From the repository root, with Docker and Compose running:
 docker compose -f docker-compose.dev.yml up --build -d
 ```
 
-Open [the storefront](http://localhost:8080/products) when the catalog is ready. Add a product to your cart and try checkout. The catalog and checkout details are preloaded. The stack uses development credentials and is intended for local testing with sample data.
+Open [the storefront](http://localhost:8080/products) when the catalog is ready. Add a product to your cart and try checkout. To list the services and their status, run `docker compose -f docker-compose.dev.yml ps`. The catalog and checkout details are preloaded. The stack uses development credentials and is intended for local testing with sample data.
 
 A Puppeteer container also shops the store on its own. To watch a purchase go through:
 
