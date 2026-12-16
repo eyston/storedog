@@ -1,0 +1,9 @@
+datadog:
+  apiKeyExistingSecret: datadog-secret
+  site: datadoghq.com
+  logs:
+    enabled: true
+    containerCollectAll: false
+  apm:
+    portEnabled: true
+    port: 8126

@@ -1,0 +1,113 @@
+x-tracing: &tracing
+  DD_AGENT_HOST: datadog
+  DD_ENV: ${DD_ENV:-local}
+  DD_VERSION: ${SD_TAG:-local}
+  DD_LOGS_INJECTION: "true"
+
+services:
+  datadog:
+    image: registry.datadoghq.com/agent:7
+    networks: [storedog-network]
+    pid: host
+    environment:
+      DD_API_KEY: ${DD_API_KEY:?Supply the Astra Test API key}
+      DD_SITE: datadoghq.com
+      DD_ENV: ${DD_ENV:-local}
+      DD_APM_ENABLED: "true"
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_LOGS_CONFIG_DOCKER_CONTAINER_USE_FILE: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - agent_state:/opt/datadog-agent/run
+
+  frontend:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-frontend
+      NEXT_PUBLIC_DD_ENV: ${DD_ENV:-local}
+      NEXT_PUBLIC_DD_VERSION: ${SD_TAG:-local}
+      NEXT_PUBLIC_DD_APPLICATION_ID: ${DD_APPLICATION_ID:?Supply RUM application ID}
+      NEXT_PUBLIC_DD_CLIENT_TOKEN: ${DD_CLIENT_TOKEN:?Supply RUM client token}
+    labels:
+      com.datadoghq.tags.service: storedog-frontend
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "nodejs", "service": "storedog-frontend"}]'
+
+  backend:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-backend
+    labels:
+      com.datadoghq.tags.service: storedog-backend
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "ruby", "service": "storedog-backend"}]'
+
+  worker:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-worker
+    labels:
+      com.datadoghq.tags.service: storedog-worker
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "ruby", "service": "storedog-worker"}]'
+
+  discounts:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-discounts
+    labels:
+      com.datadoghq.tags.service: storedog-discounts
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "python", "service": "storedog-discounts"}]'
+
+  ads:
+    environment:
+      <<: *tracing
+      DD_SERVICE: storedog-ads
+    labels:
+      com.datadoghq.tags.service: storedog-ads
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "java", "service": "storedog-ads"}]'
+
+  postgres:
+    command: ["postgres", "-c", "config_file=/postgresql.conf", "-c", "logging_collector=off", "-c", "log_destination=stderr", "-c", "log_min_duration_statement=-1"]
+    labels:
+      com.datadoghq.tags.service: storedog-postgres
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "postgresql", "service": "storedog-postgres"}]'
+
+  redis:
+    labels:
+      com.datadoghq.tags.service: storedog-redis
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "redis", "service": "storedog-redis"}]'
+      com.datadoghq.ad.checks: '{"redisdb": {"instances": [{"host": "%%host%%", "port": 6379}]}}'
+
+  puppeteer:
+    labels:
+      com.datadoghq.tags.service: storedog-puppeteer
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "nodejs", "service": "storedog-puppeteer"}]'
+
+  service-proxy:
+    labels:
+      com.datadoghq.tags.service: storedog-service-proxy
+      com.datadoghq.tags.env: "${DD_ENV:-local}"
+      com.datadoghq.tags.version: "${SD_TAG:-local}"
+      com.datadoghq.ad.logs: '[{"source": "nginx", "service": "storedog-service-proxy"}]'
+      com.datadoghq.ad.checks: '{"nginx": {"instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status"}]}}'
+
+volumes:
+  agent_state:

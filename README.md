@@ -65,3 +65,60 @@ provision_ssl_certificate: true
 ```
 
 See the [Kubernetes setup guide](./k8s-manifests/README.md) for cluster deployment, including how to run with HTTP on a local cluster.
+
+## Datadog
+
+Use Astra Test (US1). Obtain an Agent API key and create or select a
+[Browser RUM application](https://docs.datadoghq.com/real_user_monitoring/browser/setup/).
+Export its public application ID as `DD_APPLICATION_ID` and client token as
+`DD_CLIENT_TOKEN`. Keep the Agent key out of browser settings and source control.
+Next.js builds at container startup, so recreate the frontend when changing these
+values. Missing browser credentials disable RUM with a console warning.
+RUM samples all sessions with replay off and traces same-origin requests.
+
+### Compose
+
+Export `DD_API_KEY` securely in the shell and run from the repository root.
+Substitute `docker-compose.dev.yml` for the development stack.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.datadog.yml up --build
+```
+
+The [Docker Agent](https://docs.datadoghq.com/containers/docker/) uses the
+Linux host PID namespace, Docker socket and host mounts. Run only on a trusted
+host. Under Colima, host metrics describe the VM. Set `DD_ENV` and `SD_TAG`
+to override the local environment and version tags.
+
+### Kubernetes
+
+Build and push the changed images under a fresh `SD_TAG` in your registry.
+Provision Secret `datadog-secret` with key `api-key` in the `datadog` namespace
+using your secret manager. Install the [Agent](https://docs.datadoghq.com/containers/kubernetes/installation/)
+once per cluster, or incorporate the values into the existing release.
+
+```sh
+helm repo add datadog https://helm.datadoghq.com
+helm repo update datadog
+helm upgrade --install datadog datadog/datadog -n datadog -f datadog-values.yaml
+```
+
+Restrict [node TCP port 8126](https://docs.datadoghq.com/containers/kubernetes/apm/)
+to trusted workload traffic. Export both browser variables before following
+the [manifest substitution steps](k8s-manifests/README.md). The environment
+tag is `storedog`. Avoid enabling a second tracer through admission injection.
+
+### Verify after rollout
+
+Check Agent status for Docker or kubelet metrics, NGINX and Redis checks, log
+collection and APM. Browse products and complete checkout. In Astra Test,
+filter by environment and look for host and container metrics, logs for each
+`storedog-*` service, frontend and API traces, Sidekiq jobs and
+`storedog-browser` views linked to API traces. Exercise optional Python ads
+and DBM separately when deployed. Puppeteer and query jobs generate traffic.
+
+The Agent uses explicit container log labels or annotations. Monitored
+Postgres runs with stderr logging and per-statement duration logging disabled
+to avoid shipping all SQL. This replaces local rotating JSON output, including
+in the optional DBM manifest. Labs relying on those files need the original
+Postgres arguments. Database-level monitoring is separate.

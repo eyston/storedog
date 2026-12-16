@@ -22,4 +22,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Set default Flask app and development environment
 ENV FLASK_APP=dbm.py
 
-CMD ["gunicorn", "--bind", "0.0.0.0:7595", "dbm:app"]
+CMD ["ddtrace-run", "gunicorn", "--bind", "0.0.0.0:7595", "dbm:app"]

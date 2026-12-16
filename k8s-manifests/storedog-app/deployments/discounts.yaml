@@ -24,7 +24,12 @@ spec:
       app: store-discounts
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/discounts.logs: '[{"source": "python", "service": "storedog-discounts"}]'
       labels:
+        tags.datadoghq.com/service: "storedog-discounts"
+        tags.datadoghq.com/env: "storedog"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-discounts
         team: discounts
     spec:
@@ -38,6 +43,18 @@ spec:
           ports:
             - containerPort: 2814
           env:
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_SERVICE
+              value: "storedog-discounts"
+            - name: DD_ENV
+              value: "storedog"
+            - name: DD_VERSION
+              value: "${SD_TAG}"
+            - name: DD_LOGS_INJECTION
+              value: "true"
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

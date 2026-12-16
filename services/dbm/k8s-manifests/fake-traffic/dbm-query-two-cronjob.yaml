@@ -8,6 +8,9 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          annotations:
+            ad.datadoghq.com/dbm-query-two.logs: '[{"source":"postgresql","service":"storedog-dbm-query-two"}]'
         spec:
           containers:
           - name: dbm-query-two
