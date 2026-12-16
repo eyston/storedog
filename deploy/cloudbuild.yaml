@@ -1,0 +1,42 @@
+# Run with services/ as the Cloud Build source directory.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    id: backend
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/backend:${_TAG}', 'backend']
+  - name: gcr.io/cloud-builders/docker
+    id: frontend
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/frontend:${_TAG}', 'frontend']
+  - name: gcr.io/cloud-builders/docker
+    id: ads-java
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/ads-java:${_TAG}', 'ads/java']
+  - name: gcr.io/cloud-builders/docker
+    id: postgres
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/postgres:${_TAG}', 'postgres']
+  - name: gcr.io/cloud-builders/docker
+    id: discounts
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/discounts:${_TAG}', 'discounts']
+  - name: gcr.io/cloud-builders/docker
+    id: puppeteer
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/puppeteer:${_TAG}', 'puppeteer']
+  - name: gcr.io/cloud-builders/docker
+    id: nginx
+    waitFor: ["-"]
+    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/nginx:${_TAG}', 'nginx']
+images:
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/backend:${_TAG}
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/frontend:${_TAG}
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/ads-java:${_TAG}
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/postgres:${_TAG}
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/discounts:${_TAG}
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/puppeteer:${_TAG}
+  - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/nginx:${_TAG}
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+timeout: 2400s

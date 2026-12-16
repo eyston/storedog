@@ -1,6 +1,6 @@
 # Storedog Kubernetes Deployment
 
-This directory contains all the Kubernetes manifests for deploying the Storedog application.
+For production on GKE, follow the [GKE deployment guide](../deploy/README.md). The instructions below use a local registry and node-local storage.
 
 ## Directory Structure
 
@@ -166,7 +166,7 @@ kubectl create namespace storedog
 The following command deploys all application components.
 
 ```bash
-for file in k8s-manifests/storedog-app/**/*.yaml; do envsubst < "$file" | kubectl apply -n storedog -f -; done
+for file in k8s-manifests/storedog-app/{configmaps,deployments,secrets,statefulsets}/*.yaml; do envsubst < "$file" | kubectl apply -n storedog -f -; done
 ```
 
    - **Apply manifest changes to one service:**

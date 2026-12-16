@@ -1,0 +1,65 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../storedog-app
+  - ../fake-traffic
+patches:
+  - target:
+      kind: Deployment
+      name: service-proxy
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/hostNetwork
+      - op: remove
+        path: /spec/template/spec/dnsPolicy
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: service-proxy, namespace: storedog}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: service-proxy
+                env:
+                  - {name: ENABLE_SSL, value: "false"}
+  - target:
+      kind: Deployment
+      name: backend|worker
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: SECRET_KEY_BASE
+          valueFrom:
+            secretKeyRef: {name: storedog-secrets, key: SECRET_KEY_BASE}
+  - target:
+      kind: StatefulSet
+      name: postgres
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: {fsGroup: 70}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+  - target:
+      kind: Deployment
+      name: frontend
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/startupProbe
+        value:
+          httpGet: {path: /, port: 3000}
+          periodSeconds: 10
+          failureThreshold: 90
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 3Gi
+  - target:
+      kind: ConfigMap
+      name: feature-flags-config
+    patch: |-
+      - op: replace
+        path: /metadata/labels/environment
+        value: production
