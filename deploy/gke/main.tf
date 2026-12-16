@@ -103,6 +103,13 @@ resource "google_container_cluster" "store" {
   initial_node_count  = 1
   deletion_protection = false
   release_channel { channel = "REGULAR" }
+  logging_config {
+    enable_components = ["SYSTEM_COMPONENTS"]
+  }
+  monitoring_config {
+    enable_components = ["SYSTEM_COMPONENTS"]
+    managed_prometheus { enabled = false }
+  }
   ip_allocation_policy {
     cluster_secondary_range_name  = "pods"
     services_secondary_range_name = "services"
