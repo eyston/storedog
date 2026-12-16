@@ -36,7 +36,7 @@ Look for `Checkout complete` after a shopper confirms a purchase. Ctrl-C exits t
 
 ## Follow a checkout
 
-The browser enters through Nginx on port 8080. Nginx sends page requests to Next.js and forwards requests under `/services/backend/` to the Rails API. For example, confirming a purchase sends a `PATCH` to `/services/backend/api/v2/storefront/checkout/complete`. Rails uses Spree to update the order in Postgres. Sidekiq processes background jobs using Redis.
+Requests enter through Nginx. Nginx sends page requests to Next.js and forwards requests under `/services/backend/` to the Rails API. For example, confirming a purchase sends a `PATCH` to `/services/backend/api/v2/storefront/checkout/complete`. Rails uses Spree to update the order in Postgres. Sidekiq processes background jobs using Redis.
 
 | If you’re changing… | Start here |
 | --- | --- |
