@@ -41,3 +41,18 @@ kubectl -n fake-traffic logs -f deployment/puppeteer
 ```
 
 A shopper logs `Checkout complete` after confirming an order.
+
+## Publish the storefront with IAP
+
+After the application release, GKE registers the Nginx pods in the `storedog-http` network endpoint group. The HTTPS load balancer has a separate Terraform state so you can provision it after that group exists. Set `TF_VAR_workspace_domain` to the Google Workspace domain authorized to use the store.
+
+```sh
+kubectl -n storedog wait service/service-proxy \
+  --for='jsonpath={.metadata.annotations.cloud\.google\.com/neg-status}' --timeout=5m
+terraform -chdir=deploy/iap init -backend-config="bucket=$STATE_BUCKET"
+terraform -chdir=deploy/iap plan -out=ingress.tfplan
+terraform -chdir=deploy/iap apply ingress.tfplan
+terraform -chdir=deploy/iap output -raw ipv4_address
+```
+
+In Cloudflare, set the `storedog` A record in `eyston.net` to the output address and choose **DNS only**. The hostname should resolve only to that IPv4 address. Google provisions the TLS certificate after DNS points to the load balancer. Once the certificate is active, visiting `https://storedog.eyston.net/products` in a signed-out browser should lead to Google sign-in. Sign in with an authorized account to verify the catalog.

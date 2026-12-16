@@ -4,6 +4,8 @@ Storedog is a storefront for apparel and accessories. Shoppers browse the catalo
 
 ## Production
 
+Open [Storedog](https://storedog.eyston.net/products) and sign in with your work Google account. Google Identity-Aware Proxy (IAP) controls access to the storefront and its API routes.
+
 Storedog runs on Google Kubernetes Engine (GKE). The storefront, Rails API, workers and databases run in the `storedog` namespace. Puppeteer runs in `fake-traffic` and shops through the same Nginx service as a browser. PostgreSQL and Redis use persistent disks.
 
 With `kubectl` connected to the production cluster, forward the internal storefront to your laptop:

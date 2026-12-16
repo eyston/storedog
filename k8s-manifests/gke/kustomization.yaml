@@ -4,6 +4,14 @@ resources:
   - ../storedog-app
   - ../fake-traffic
 patches:
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: service-proxy
+        namespace: storedog
+        annotations:
+          cloud.google.com/neg: '{"exposed_ports":{"80":{"name":"storedog-http"}}}'
   - target:
       kind: Deployment
       name: service-proxy
