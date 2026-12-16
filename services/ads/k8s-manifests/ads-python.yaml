@@ -24,7 +24,12 @@ spec:
       app: store-ads-python
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/ads-python.logs: '[{"source": "python", "service": "storedog-ads-python"}]'
       labels:
+        tags.datadoghq.com/service: "storedog-ads-python"
+        tags.datadoghq.com/env: "storedog"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-ads-python
         team: advertisements
     spec:
@@ -38,6 +43,18 @@ spec:
           ports:
             - containerPort: 3030
           env:
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_SERVICE
+              value: "storedog-ads-python"
+            - name: DD_ENV
+              value: "storedog"
+            - name: DD_VERSION
+              value: "${SD_TAG}"
+            - name: DD_LOGS_INJECTION
+              value: "true"
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

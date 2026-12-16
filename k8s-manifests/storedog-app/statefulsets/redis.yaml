@@ -25,7 +25,13 @@ spec:
       app: redis
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/redis.logs: '[{"source": "redis", "service": "storedog-redis"}]'
+        ad.datadoghq.com/redis.checks: '{"redisdb": {"instances": [{"host": "%%host%%", "port": 6379}]}}'
       labels:
+        tags.datadoghq.com/service: "storedog-redis"
+        tags.datadoghq.com/env: "storedog"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: redis
         team: database
     spec:

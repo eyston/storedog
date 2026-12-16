@@ -24,4 +24,4 @@ ENV POSTGRES_PASSWORD=postgres
 ENV POSTGRES_USER=postgres
 ENV POSTGRES_HOST=postgres
 
-CMD ["sh", "-c", "flask run --port=3030 --host=0.0.0.0"]
+CMD ["sh", "-c", "ddtrace-run flask run --port=3030 --host=0.0.0.0"]

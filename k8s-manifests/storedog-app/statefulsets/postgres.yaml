@@ -25,7 +25,12 @@ spec:
       app: store-db
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "service": "storedog-postgres"}]'
       labels:
+        tags.datadoghq.com/service: "storedog-postgres"
+        tags.datadoghq.com/env: "storedog"
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-db
         team: database
     spec:
@@ -35,6 +40,7 @@ spec:
           ports:
             - containerPort: 5432
               name: postgres
+          args: ["postgres", "-c", "config_file=/postgresql.conf", "-c", "logging_collector=off", "-c", "log_destination=stderr", "-c", "log_min_duration_statement=-1"]
           env:
             - name: POSTGRES_USER
               valueFrom:

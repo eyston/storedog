@@ -82,7 +82,7 @@ services:
   discounts:
     build:
       context: ./services/discounts
-    command: flask run --port=2814 --host=0.0.0.0
+    command: ddtrace-run flask run --port=2814 --host=0.0.0.0
     depends_on:
       postgres:
         condition: service_healthy
