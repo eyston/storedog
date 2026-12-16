@@ -16,20 +16,33 @@ terraform -chdir=deploy/gke plan -out=release.tfplan
 terraform -chdir=deploy/gke apply release.tfplan
 ```
 
-## Release the application
+## Deployments from GitHub
 
-From a clean checkout of the revision you want to deploy, build the images in Cloud Build. The seven images use the same Git revision tag. The default namespace storage class provisions the disks.
+The [deploy workflow](../.github/workflows/deploy.yml) runs on pushes to `main`. GitHub authenticates as `storedog-deploy` through Workload Identity Federation. Cloud Build builds and publishes all seven images with the commit SHA. Releases run one at a time. A build superseded by a newer commit on `main` skips rollout. Follow the Actions run for rollout status and the Cloud Build link for build logs.
+
+For a new cluster, complete the first manual release below to initialize the namespaces and credentials. Then connect kubectl to the cluster and configure its CI permissions and GitHub repository variables once:
 
 ```sh
-export SD_TAG=$(git rev-parse --short=12 HEAD)
-gcloud builds submit services \
-  --project="$PROJECT_ID" --region=us-east1 \
-  --config=deploy/cloudbuild.yaml --substitutions="_TAG=$SD_TAG" \
-  --service-account="projects/$PROJECT_ID/serviceAccounts/storedog-build@$PROJECT_ID.iam.gserviceaccount.com" \
-  --gcs-source-staging-dir="gs://$PROJECT_ID-storedog-builds/source"
+gcloud container clusters get-credentials storedog \
+  --project="$PROJECT_ID" --zone=us-east1-b --dns-endpoint
+envsubst '${PROJECT_ID}' < deploy/deployer-rbac.yaml | kubectl apply -f -
+gh variable set GCP_PROJECT_ID --repo eyston/storedog --body "$PROJECT_ID"
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo eyston/storedog \
+  --body "$(terraform -chdir=deploy/gke output -raw github_workload_identity_provider)"
 ```
 
-After the build succeeds, run `./deploy/release.sh` with `PROJECT_ID` and `SD_TAG` set. The script uses kubectl, envsubst and OpenSSL. It creates the app namespaces and initial database and Rails credentials, applies the [GKE manifests](../k8s-manifests/gke), and waits for the workloads. Subsequent releases reuse the same credentials and disks.
+The Terraform configuration grants deployment credentials to this repository's deploy workflow on pushes to `main`. The Kubernetes roles let it update Storedog and the browser shopper. Infrastructure updates still use the Terraform commands above.
+
+## Manual release and initial setup
+
+From a clean checkout of the revision you want to deploy, run the same image build as CI and initialize or update the workloads:
+
+```sh
+export SD_TAG=$(git rev-parse HEAD)
+./deploy/build.sh && ./deploy/release.sh
+```
+
+The release script uses kubectl, envsubst and OpenSSL. It creates the app namespaces and initial database and Rails credentials, applies the [GKE manifests](../k8s-manifests/gke), and waits for the workloads. Subsequent releases reuse the credentials and disks. CI runs it with `--workloads-only` on the initialized cluster.
 
 To use kubectl interactively and verify a purchase:
 

@@ -1,0 +1,53 @@
+name: Deploy Storedog
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: storedog-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      SD_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: storedog-deploy@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          install_components: kubectl,gke-gcloud-auth-plugin
+
+      - name: Build and publish images
+        run: ./deploy/build.sh
+
+      - name: Check the deployment revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          echo "sha=$main_sha" >> "$GITHUB_OUTPUT"
+          if [[ "$main_sha" != "$SD_TAG" ]]; then
+            echo "::notice::A newer revision is on main. Skipping this rollout."
+          fi
+
+      - name: Roll out to GKE
+        if: steps.revision.outputs.sha == github.sha
+        run: ./deploy/release.sh --workloads-only

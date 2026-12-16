@@ -8,6 +8,8 @@ Open [Storedog](https://storedog.eyston.net/products) and sign in with your work
 
 Storedog runs on Google Kubernetes Engine (GKE). The storefront, Rails API, workers and databases run in the `storedog` namespace. Puppeteer runs in `fake-traffic` and shops through the same Nginx service as a browser. PostgreSQL and Redis use persistent disks.
 
+Merging to `main` starts the [production deployment](https://github.com/eyston/storedog/actions/workflows/deploy.yml). Cloud Build publishes the images with the commit SHA as their tag. The GitHub Actions run then applies that revision to GKE and waits for the workloads to become ready.
+
 With `kubectl` connected to the production cluster, forward the internal storefront to your laptop:
 
 ```sh
