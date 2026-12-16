@@ -1,0 +1,106 @@
+services:
+  frontend:
+    build: ./services/frontend
+    command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run prod}"
+    depends_on:
+      - worker
+      - backend
+    networks:
+      - storedog-network
+  backend:
+    build: ./services/backend
+    command: bundle exec rails s -b 0.0.0.0 -p 4000 --pid /app/tmp/pids/server.pid
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - storedog-network
+  worker:
+    build: ./services/backend
+    command: bundle exec sidekiq -C config/sidekiq.yml
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      backend:
+        condition: service_started
+    networks:
+      - storedog-network
+    environment:
+      - WORKER=true
+  discounts:
+    build: ./services/discounts
+    command: flask run --port=2814 --host=0.0.0.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - storedog-network
+  ads:
+    build: ./services/ads/java
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_HOST=postgres
+    networks:
+      - storedog-network
+  service-proxy:
+    build: ./services/nginx
+    restart: always
+    ports:
+      # Uncomment for local testing (http://localhost). Containers reach service-proxy:80 over the Docker network without it.
+      # - '80:80'
+      - '443:443'
+    networks:
+      - storedog-network
+    depends_on:
+      - frontend
+    environment:
+      - ENABLE_SSL=${ENABLE_SSL:-true}
+  postgres:
+    build: ./services/postgres
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_logs:/var/log/pg_log:rw
+    networks:
+      - storedog-network
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+  redis:
+    image: redis:6.2-alpine
+    volumes:
+      - 'redis:/data'
+    networks:
+      - storedog-network
+  puppeteer:
+    build: ./services/puppeteer
+    platform: linux/amd64
+    environment:
+      - STOREDOG_URL=${STOREDOG_URL:-http://service-proxy:80}
+      - PUPPETEER_TIMEOUT=${PUPPETEER_TIMEOUT:-30000}
+    networks:
+      - storedog-network
+    depends_on:
+      - frontend
+    shm_size: '4gb' # Increase shared memory size
+    cap_add:
+      - 'SYS_ADMIN' # Required for Puppeteer to run in Docker
+
+volumes:
+  redis:
+  postgres_logs:
+
+networks:
+  storedog-network:

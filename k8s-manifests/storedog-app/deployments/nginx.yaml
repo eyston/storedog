@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80
+      name: http
+    - port: 443
+      targetPort: 443
+      name: https
+  selector:
+    app: service-proxy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-proxy
+  labels:
+    app: service-proxy
+    team: edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: service-proxy
+  template:
+    metadata:
+      labels:
+        app: service-proxy
+        team: edge
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: service-proxy
+          image: ${REGISTRY_URL}/nginx:${SD_TAG}
+          ports:
+            - containerPort: 80
+            - containerPort: 443
+          env:
+            - name: NGINX_RESOLVER
+              value: "kube-dns.kube-system.svc.cluster.local"
+            - name: ENABLE_SSL
+              value: "${ENABLE_SSL}"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
