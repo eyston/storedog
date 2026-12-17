@@ -1,5 +1,5 @@
 # Datadog Agent for the storedog GKE cluster, managed by the Datadog Operator.
-# deploy/datadog/setup.sh installs the Operator and applies this file with DD_SITE filled in.
+# Terraform installs the Operator. Each GKE release applies this resource.
 # https://docs.datadoghq.com/containers/kubernetes/installation/?tab=datadogoperator
 apiVersion: datadoghq.com/v2alpha1
 kind: DatadogAgent

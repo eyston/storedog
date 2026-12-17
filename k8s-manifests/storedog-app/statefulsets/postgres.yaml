@@ -35,7 +35,7 @@ spec:
         tags.datadoghq.com/service: postgres
         tags.datadoghq.com/version: "${SD_TAG}"
       annotations:
-        # setup.sh provisions the monitoring role and the Agent credential.
+        # The GKE release provisions the monitoring login and the Agent credential.
         ad.datadoghq.com/postgres.checks: |
           {
             "postgres": {

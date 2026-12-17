@@ -48,6 +48,9 @@ jobs:
             echo "::notice::A newer revision is on main. Skipping this rollout."
           fi
 
-      - name: Roll out to GKE
+      - name: Deploy workloads and Datadog to GKE
         if: steps.revision.outputs.sha == github.sha
+        env:
+          DD_RUM_APPLICATION_ID: ${{ vars.DD_RUM_APPLICATION_ID }}
+          DD_RUM_CLIENT_TOKEN: ${{ vars.DD_RUM_CLIENT_TOKEN }}
         run: ./deploy/release.sh --workloads-only
