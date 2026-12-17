@@ -7,6 +7,18 @@ services:
       - backend
     networks:
       - storedog-network
+    environment:
+      - NEXT_PUBLIC_DD_RUM_APPLICATION_ID=${DD_RUM_APPLICATION_ID:-}
+      - NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN=${DD_RUM_CLIENT_TOKEN:-}
+      - NEXT_PUBLIC_DD_SITE=${DD_SITE:-datadoghq.com}
+      # Datadog APM. Tracing stays off unless DD_TRACE_ENABLED=true (see .env.template).
+      - DD_SERVICE=store-frontend
+      - DD_ENV=${DD_ENV:-development}
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+      - DD_RUNTIME_METRICS_ENABLED=${DD_TRACE_ENABLED:-false}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"store-frontend"}]'
   backend:
     build: ./services/backend
     command: bundle exec rails s -b 0.0.0.0 -p 4000 --pid /app/tmp/pids/server.pid
@@ -17,6 +29,15 @@ services:
         condition: service_started
     networks:
       - storedog-network
+    environment:
+      # Datadog APM. Tracing stays off unless DD_TRACE_ENABLED=true (see .env.template).
+      - DD_SERVICE=store-backend
+      - DD_ENV=${DD_ENV:-development}
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+      - DD_RUNTIME_METRICS_ENABLED=${DD_TRACE_ENABLED:-false}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"store-backend"}]'
   worker:
     build: ./services/backend
     command: bundle exec sidekiq -C config/sidekiq.yml
@@ -31,14 +52,31 @@ services:
       - storedog-network
     environment:
       - WORKER=true
+      # Datadog APM. Tracing stays off unless DD_TRACE_ENABLED=true (see .env.template).
+      - DD_SERVICE=store-worker
+      - DD_ENV=${DD_ENV:-development}
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+      - DD_RUNTIME_METRICS_ENABLED=${DD_TRACE_ENABLED:-false}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"store-worker"}]'
   discounts:
     build: ./services/discounts
-    command: flask run --port=2814 --host=0.0.0.0
+    command: ddtrace-run flask run --port=2814 --host=0.0.0.0
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - storedog-network
+    environment:
+      # Datadog APM. Tracing stays off unless DD_TRACE_ENABLED=true (see .env.template).
+      - DD_SERVICE=store-discounts
+      - DD_ENV=${DD_ENV:-development}
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+      - DD_RUNTIME_METRICS_ENABLED=${DD_TRACE_ENABLED:-false}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"store-discounts"}]'
   ads:
     build: ./services/ads/java
     depends_on:
@@ -48,6 +86,14 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_HOST=postgres
+      # Datadog APM. Tracing stays off unless DD_TRACE_ENABLED=true (see .env.template).
+      - DD_SERVICE=store-ads
+      - DD_ENV=${DD_ENV:-development}
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+      - DD_RUNTIME_METRICS_ENABLED=${DD_TRACE_ENABLED:-false}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"java","service":"store-ads"}]'
     networks:
       - storedog-network
   service-proxy:
@@ -63,6 +109,11 @@ services:
       - frontend
     environment:
       - ENABLE_SSL=${ENABLE_SSL:-true}
+    labels:
+      com.datadoghq.tags.env: ${DD_ENV:-development}
+      com.datadoghq.tags.service: service-proxy
+      com.datadoghq.ad.checks: '{"nginx": {"init_config": {}, "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]}}'
+      com.datadoghq.ad.logs: '[{"source":"nginx","service":"service-proxy"}]'
   postgres:
     build: ./services/postgres
     restart: always
@@ -78,10 +129,23 @@ services:
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      # Creates the read-only `datadog` user for the Datadog Postgres check.
+      - DATADOG_PG_PASSWORD=${DATADOG_PG_PASSWORD:-datadog}
+    labels:
+      com.datadoghq.tags.env: ${DD_ENV:-development}
+      com.datadoghq.tags.service: postgres
+      com.datadoghq.ad.checks: '{"postgres": {"init_config": {}, "instances": [{"host": "%%host%%", "port": "5432", "username": "datadog", "password": "%%env_PG_PASSWORD%%"}]}}'
+      # Server logs are JSON files in the shared postgres_logs volume, which the Agent also mounts.
+      com.datadoghq.ad.logs: '[{"type":"file","path":"/var/log/pg_log/*.json","source":"postgresql","service":"postgres"},{"type":"docker","source":"postgresql","service":"postgres"}]'
   redis:
     image: redis:6.2-alpine
     volumes:
       - 'redis:/data'
+    labels:
+      com.datadoghq.tags.env: ${DD_ENV:-development}
+      com.datadoghq.tags.service: redis
+      com.datadoghq.ad.checks: '{"redisdb": {"init_config": {}, "instances": [{"host": "%%host%%", "port": "6379"}]}}'
+      com.datadoghq.ad.logs: '[{"source":"redis","service":"redis"}]'
     networks:
       - storedog-network
   puppeteer:
@@ -90,6 +154,10 @@ services:
     environment:
       - STOREDOG_URL=${STOREDOG_URL:-http://service-proxy:80}
       - PUPPETEER_TIMEOUT=${PUPPETEER_TIMEOUT:-30000}
+    labels:
+      com.datadoghq.tags.env: ${DD_ENV:-development}
+      com.datadoghq.tags.service: puppeteer
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"puppeteer"}]'
     networks:
       - storedog-network
     depends_on:
@@ -98,9 +166,40 @@ services:
     cap_add:
       - 'SYS_ADMIN' # Required for Puppeteer to run in Docker
 
+  # Datadog Agent (optional): infrastructure metrics, container logs, and APM for the stack.
+  # Start it with the `datadog` profile and a DD_API_KEY; see .env.template.
+  # https://docs.datadoghq.com/containers/guide/compose-and-the-datadog-agent/
+  datadog-agent:
+    image: registry.datadoghq.com/agent:7
+    profiles: [datadog]
+    pid: host
+    cgroup: host
+    environment:
+      - DD_API_KEY=${DD_API_KEY:-}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
+      - DD_ENV=${DD_ENV:-development}
+      - DD_LOGS_ENABLED=true
+      - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+      - DD_LOGS_CONFIG_AUTO_MULTI_LINE_DETECTION=true
+      - DD_APM_ENABLED=true
+      - DD_APM_NON_LOCAL_TRAFFIC=true
+      - DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true
+      # Password for the read-only `datadog` Postgres user (%%env_PG_PASSWORD%% in the postgres labels).
+      - PG_PASSWORD=${DATADOG_PG_PASSWORD:-datadog}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - datadog_run:/opt/datadog-agent/run:rw
+      - postgres_logs:/var/log/pg_log:ro
+    networks:
+      - storedog-network
+
 volumes:
   redis:
   postgres_logs:
+  datadog_run:
 
 networks:
   storedog-network:

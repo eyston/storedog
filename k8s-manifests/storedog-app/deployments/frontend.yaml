@@ -17,6 +17,9 @@ metadata:
   labels:
     app: store-frontend-api
     team: frontend
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: store-frontend
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   replicas: 1
   selector:
@@ -27,6 +30,11 @@ spec:
       labels:
         app: store-frontend-api
         team: frontend
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: store-frontend
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        ad.datadoghq.com/frontend.logs: '[{"source":"nodejs","service":"store-frontend"}]'
     spec:
       volumes:
         - name: feature-flags-config
@@ -43,6 +51,48 @@ spec:
             - containerPort: 3000
           command: ["npm", "run", "prod"]
           env:
+            # Datadog unified service tagging and APM.
+            # https://docs.datadoghq.com/getting_started/tagging/unified_service_tagging/?tab=kubernetes
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: DD_RUNTIME_METRICS_ENABLED
+              value: "true"
+            # Datadog RUM settings for the browser SDK, from the optional `datadog-rum`
+            # ConfigMap. RUM stays off until it exists. See deploy/README.md.
+            - name: NEXT_PUBLIC_DD_RUM_APPLICATION_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: datadog-rum
+                  key: application-id
+                  optional: true
+            - name: NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN
+              valueFrom:
+                configMapKeyRef:
+                  name: datadog-rum
+                  key: client-token
+                  optional: true
+            - name: NEXT_PUBLIC_DD_SITE
+              valueFrom:
+                configMapKeyRef:
+                  name: datadog-rum
+                  key: site
+                  optional: true
             - name: NEXT_PUBLIC_ADS_ROUTE
               valueFrom:
                 configMapKeyRef:

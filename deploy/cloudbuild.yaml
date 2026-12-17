@@ -1,33 +1,35 @@
 # Run with services/ as the Cloud Build source directory.
+# The OCI revision/source labels let Datadog link telemetry to this repository's commit.
+# https://docs.datadoghq.com/source_code/service-mapping/
 steps:
   - name: gcr.io/cloud-builders/docker
     id: backend
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/backend:${_TAG}', 'backend']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/backend:${_TAG}', 'backend']
   - name: gcr.io/cloud-builders/docker
     id: frontend
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/frontend:${_TAG}', 'frontend']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/frontend:${_TAG}', 'frontend']
   - name: gcr.io/cloud-builders/docker
     id: ads-java
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/ads-java:${_TAG}', 'ads/java']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/ads-java:${_TAG}', 'ads/java']
   - name: gcr.io/cloud-builders/docker
     id: postgres
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/postgres:${_TAG}', 'postgres']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/postgres:${_TAG}', 'postgres']
   - name: gcr.io/cloud-builders/docker
     id: discounts
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/discounts:${_TAG}', 'discounts']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/discounts:${_TAG}', 'discounts']
   - name: gcr.io/cloud-builders/docker
     id: puppeteer
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/puppeteer:${_TAG}', 'puppeteer']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/puppeteer:${_TAG}', 'puppeteer']
   - name: gcr.io/cloud-builders/docker
     id: nginx
     waitFor: ["-"]
-    args: ['build', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/nginx:${_TAG}', 'nginx']
+    args: ['build', '--label', 'org.opencontainers.image.revision=${_TAG}', '--label', 'org.opencontainers.image.source=https://github.com/eyston/storedog', '-t', 'us-east1-docker.pkg.dev/$PROJECT_ID/storedog/nginx:${_TAG}', 'nginx']
 images:
   - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/backend:${_TAG}
   - us-east1-docker.pkg.dev/$PROJECT_ID/storedog/frontend:${_TAG}

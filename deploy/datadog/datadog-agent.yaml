@@ -1,0 +1,52 @@
+# Datadog Agent for the storedog GKE cluster, managed by the Datadog Operator.
+# deploy/datadog/setup.sh installs the Operator and applies this file with DD_SITE filled in.
+# https://docs.datadoghq.com/containers/kubernetes/installation/?tab=datadogoperator
+apiVersion: datadoghq.com/v2alpha1
+kind: DatadogAgent
+metadata:
+  name: datadog
+  namespace: datadog
+spec:
+  global:
+    clusterName: storedog
+    site: ${DD_SITE}
+    credentials:
+      apiSecret:
+        secretName: datadog-secret
+        keyName: api-key
+    # The cluster runs a single environment. Workloads also set tags.datadoghq.com/env.
+    tags:
+      - env:production
+  features:
+    # Container logs from every pod. Workloads set source/service with
+    # ad.datadoghq.com/<container>.logs annotations.
+    logCollection:
+      enabled: true
+      containerCollectAll: true
+      autoMultiLineDetection: true
+    # Application pods send traces and runtime metrics to the Agent on their node
+    # through DD_AGENT_HOST (status.hostIP), so APM and DogStatsD listen on host ports.
+    apm:
+      enabled: true
+      hostPortConfig:
+        enabled: true
+        hostPort: 8126
+    dogstatsd:
+      hostPortConfig:
+        enabled: true
+        hostPort: 8125
+    # Pods are configured explicitly in k8s-manifests/, so the webhook isn't needed. It would
+    # also need a firewall rule for the private control plane to reach the Cluster Agent.
+    admissionController:
+      enabled: false
+  override:
+    nodeAgent:
+      env:
+        # Password for the read-only `datadog` Postgres user, used by the Postgres check
+        # annotation on the postgres StatefulSet (%%env_PG_PASSWORD%%).
+        - name: PG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: datadog-postgres
+              key: password
+              optional: true

@@ -43,7 +43,7 @@ To add this service to your project, add this definition to your docker-compose 
 dbm:
   build:
     context: ./services/dbm
-  command: gunicorn --bind dbm:7595 dbm:app # If using any other port besides the default 8282, overriding the CMD is required
+  command: ddtrace-run gunicorn --bind dbm:7595 dbm:app # If using any other port besides the default 8282, overriding the CMD is required
   depends_on:
     postgres:
       condition: service_healthy
@@ -51,6 +51,12 @@ dbm:
     - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     - POSTGRES_USER=${POSTGRES_USER}
     - POSTGRES_HOST=postgres
+    - DD_SERVICE=store-dbm
+    - DD_ENV=${DD_ENV:-development}
+    - DD_AGENT_HOST=datadog-agent
+    - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+  labels:
+    com.datadoghq.ad.logs: '[{"source":"python","service":"store-dbm"}]'
   volumes:
     - './services/dbm:/app'
   networks:

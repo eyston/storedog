@@ -17,6 +17,8 @@ metadata:
   labels:
     app: redis
     team: database
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: redis
 spec:
   serviceName: redis
   replicas: 1
@@ -28,6 +30,17 @@ spec:
       labels:
         app: redis
         team: database
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: redis
+      annotations:
+        ad.datadoghq.com/redis.checks: |
+          {
+            "redisdb": {
+              "init_config": {},
+              "instances": [{"host": "%%host%%", "port": "6379"}]
+            }
+          }
+        ad.datadoghq.com/redis.logs: '[{"source":"redis","service":"redis"}]'
     spec:
       containers:
         - name: redis

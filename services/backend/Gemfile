@@ -97,3 +97,8 @@ gem 'net-imap'
 
 # JSON log formatter
 gem 'lograge'
+
+# Datadog APM: auto-instruments Rails, Active Record, Redis, Sidekiq and others,
+# and injects trace IDs into lograge output. dogstatsd-ruby sends runtime metrics.
+gem 'datadog', '~> 2.49', require: 'datadog/auto_instrument'
+gem 'dogstatsd-ruby', '~> 5.7'

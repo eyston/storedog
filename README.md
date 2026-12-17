@@ -48,6 +48,26 @@ Requests enter through Nginx. Nginx sends page requests to Next.js and forwards 
 | Routing between the browser and services | [Nginx routes](./services/nginx/default.conf.template) |
 | The automated shopper’s journey | [Puppeteer script](./services/puppeteer/scripts/puppeteer.js) |
 
+## Monitor with Datadog
+
+Storedog reports to Datadog. The Datadog Agent collects host, container and Kubernetes metrics, and logs from every container. It also runs the Postgres, Redis and NGINX integrations. Each application service sends APM traces and runtime metrics, and its logs include trace IDs so logs and traces link to each other. The storefront's browser code sends Real User Monitoring (RUM) sessions and browser errors, and requests to Storedog carry trace headers so RUM resources link to backend traces.
+
+| Workload | Datadog `service` | What it sends |
+| --- | --- | --- |
+| Next.js storefront | `store-frontend` | APM ([`dd-trace`](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/nodejs/)), logs, browser RUM and logs ([`lib/datadog.ts`](./services/frontend/lib/datadog.ts)) |
+| Rails API | `store-backend` | APM ([`datadog` gem](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/ruby/)), logs |
+| Sidekiq worker | `store-worker` | APM, logs |
+| Java ads service | `store-ads` | APM ([`dd-java-agent`](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/java/)), logs |
+| Discounts service | `store-discounts` | APM ([`ddtrace`](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/python/)), logs |
+| Nginx service proxy | `service-proxy` | [NGINX](https://docs.datadoghq.com/integrations/nginx/) metrics, access logs |
+| Postgres | `postgres` | [Postgres](https://docs.datadoghq.com/integrations/postgres/) metrics, server logs |
+| Redis | `redis` | [Redis](https://docs.datadoghq.com/integrations/redisdb/) metrics, logs |
+| Puppeteer | `puppeteer` | logs |
+
+Production telemetry is tagged `env:production`, and `version` is the deployed commit SHA. To install the Agent on GKE and turn on RUM, see [Monitor with Datadog](./deploy/README.md#monitor-with-datadog) in the deployment guide.
+
+To send telemetry from your local stack, copy the [environment template](./.env.template) to `.env` and uncomment its Datadog block. Set your API key and site, and set `DD_TRACE_ENABLED=true`. `COMPOSE_PROFILES=datadog` adds the `datadog-agent` service. For RUM, also add a browser RUM application's ID and client token. Without the profile, the Agent doesn't start and tracing stays off.
+
 ## Everyday development
 
 The [development Compose file](./docker-compose.dev.yml) mounts the frontend and Rails source into their containers. Next.js runs in development mode. To watch both sides of a request while you work:

@@ -36,4 +36,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 # required to get logs out of the container
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-CMD ["sh", "-c", "flask run --port=2814 --host=0.0.0.0"]
+# ddtrace-run loads the Datadog tracer before Flask starts.
+# https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/python/
+CMD ["sh", "-c", "ddtrace-run flask run --port=2814 --host=0.0.0.0"]

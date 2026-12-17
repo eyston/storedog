@@ -17,6 +17,9 @@ metadata:
   labels:
     app: store-backend
     team: backend
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: store-backend
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   replicas: 1
   selector:
@@ -27,6 +30,11 @@ spec:
       labels:
         app: store-backend
         team: backend
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: store-backend
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        ad.datadoghq.com/backend.logs: '[{"source":"ruby","service":"store-backend"}]'
     spec:
       initContainers:
         - name: wait-for-db
@@ -38,6 +46,28 @@ spec:
           ports:
             - containerPort: 4000
           env:
+            # Datadog unified service tagging and APM.
+            # https://docs.datadoghq.com/getting_started/tagging/unified_service_tagging/?tab=kubernetes
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: DD_RUNTIME_METRICS_ENABLED
+              value: "true"
             - name: REDIS_URL
               valueFrom:
                 configMapKeyRef:

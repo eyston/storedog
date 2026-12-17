@@ -101,6 +101,7 @@ The deployment process uses several environment variables to template image loca
 | `REGISTRY_URL`                | Container registry base URL                 | `localhost:5000`               |
 | `SD_TAG`                      | Storedog image tag/version                  | `latest`                       |
 | `ENABLE_SSL`                  | Enables TLS on the `service-proxy` (nginx) pod. `true` or `false` | `true`           |
+| `DD_ENV`                      | Datadog `env` tag for every workload (`tags.datadoghq.com/env`) | `development`    |
 
 Set these variables in your shell before running the deployment commands. See the deployment steps below for usage examples.
 
@@ -121,6 +122,7 @@ If you publish the images to your own registry, set `REGISTRY_URL` and `SD_TAG` 
 
 ```bash
 export ENABLE_SSL=${ENABLE_SSL:-true}
+export DD_ENV=${DD_ENV:-development}
 ```
 
 > [!IMPORTANT]
@@ -195,6 +197,10 @@ The following command sets variables and deploys Puppeteer.
 ```bash
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
+
+### Datadog
+
+The manifests configure Datadog unified service tagging, APM tracers, log sources and the Postgres, Redis and NGINX checks. `version` is set to `SD_TAG`. To send this telemetry to Datadog, install the Datadog Agent in the cluster with [the Datadog Operator or Helm](https://docs.datadoghq.com/containers/kubernetes/installation/). Enable log collection and APM, and expose APM on host port `8126` and DogStatsD on host port `8125`. The application pods reach the Agent on their node through `DD_AGENT_HOST`. [deploy/datadog/datadog-agent.yaml](../deploy/datadog/datadog-agent.yaml) is the production configuration. Its `PG_PASSWORD` variable must match the password in the `datadog-postgres` secret in the `storedog` namespace. Postgres uses that secret to create the `datadog` monitoring user. For browser RUM, create a `datadog-rum` ConfigMap in the `storedog` namespace with `application-id`, `client-token` and `site` keys.
 
 ## Troubleshooting
 

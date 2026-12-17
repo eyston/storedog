@@ -55,8 +55,10 @@ RUN bundle install || exit 1
 RUN npm install
 RUN npm run build
 
-# Precompile assets - use dummy secret key base and nulldb adapter to avoid database connection
-RUN SECRET_KEY_BASE=precompile_placeholder \
+# Precompile assets - use dummy secret key base and nulldb adapter to avoid database connection.
+# There is no Datadog Agent during the image build, so keep the tracer off for this step.
+RUN DD_TRACE_ENABLED=false \
+    SECRET_KEY_BASE=precompile_placeholder \
     DATABASE_URL="nulldb://localhost/precompile" \
     bundle exec rails assets:precompile
 
