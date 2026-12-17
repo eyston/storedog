@@ -18,32 +18,20 @@ terraform -chdir=deploy/gke apply release.tfplan
 
 ## Deployments from GitHub
 
-The [deploy workflow](../.github/workflows/deploy.yml) runs on pushes to `main`. GitHub authenticates as `storedog-deploy` through Workload Identity Federation. Cloud Build builds and publishes all seven images with the commit SHA. Releases run one at a time. A build superseded by a newer commit on `main` skips rollout. Follow the Actions run for rollout status and the Cloud Build link for build logs.
+The [deploy workflow](../.github/workflows/deploy.yml) runs on pushes to `main` or on demand for `main`. GitHub signs in as `storedog-deploy` through Workload Identity Federation. Cloud Build publishes seven images tagged with the commit SHA. Releases run one at a time and a superseded revision skips rollout.
 
-On a new cluster, initialize the app namespaces and credentials, then configure the deploy identity and repository variables. An existing Storedog deployment already has these.
+**From an empty cluster**, apply `deploy/gke` as above, then apply the [monitoring and cluster bootstrap stack](#monitor-with-datadog) and supply the Datadog credentials. Terraform creates the namespaces and CI permissions. On the first release, the workflow generates random database and Rails credentials. It reuses them on subsequent releases.
+
+Set the GitHub repository variables for the target project and start the release:
 
 ```sh
-./deploy/release.sh --bootstrap-only
-gcloud container clusters get-credentials storedog \
-  --project="$PROJECT_ID" --zone=us-east1-b --dns-endpoint
-envsubst '${PROJECT_ID}' < deploy/deployer-rbac.yaml | kubectl apply -f -
 gh variable set GCP_PROJECT_ID --repo eyston/storedog --body "$PROJECT_ID"
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo eyston/storedog \
   --body "$(terraform -chdir=deploy/gke output -raw github_workload_identity_provider)"
+gh workflow run deploy.yml --repo eyston/storedog --ref main
 ```
 
-The Terraform configuration grants deployment credentials to this repository's deploy workflow on pushes to `main`. The Kubernetes roles let it update Storedog and the browser shopper. Provision the [monitoring infrastructure and credentials](#monitor-with-datadog) before the first monitored release. Infrastructure changes use Terraform.
-
-## Manual application release
-
-CI normally handles releases. To release the same way from a clean checkout, use an identity with deploy access and export the same browser settings as CI.
-
-```sh
-export SD_TAG=$(git rev-parse HEAD)
-./deploy/build.sh && ./deploy/release.sh
-```
-
-The release script uses kubectl, envsubst and OpenSSL. It creates the app namespaces and initial database and Rails credentials, applies the [GKE manifests](../k8s-manifests/gke), and waits for the workloads. Subsequent releases reuse the credentials and disks. On the initialized cluster CI uses `--workloads-only` to skip bootstrap. Both release paths reconcile Datadog.
+The workflow waits for the Agents and app workloads and checks the Postgres monitoring login. For a newly created public endpoint, finish [IAP and DNS](#publish-the-storefront-with-iap) after this release creates the GKE network endpoint group.
 
 To use kubectl interactively and verify a purchase:
 
@@ -75,7 +63,7 @@ In Cloudflare, set the `storedog` A record in `eyston.net` to the output address
 
 Every production release reads the latest API key from Secret Manager, validates it with Datadog US1, applies the Agent configuration and waits for the Node and Cluster Agents. It applies the browser settings before rolling out the frontend, then creates or updates the read-only Postgres monitoring login and tests it against the database. A failure in any of these steps fails the deploy.
 
-**Before the first monitored release**, apply the [monitoring Terraform stack](./datadog/main.tf) against the provisioned cluster. It installs the pinned Datadog Operator, creates the Secret Manager secret and grants the existing deployer access to that secret and the Kubernetes resources it manages. Use the same state bucket and project as the GKE stack and put `gke-gcloud-auth-plugin` on your PATH.
+**Before the first monitored release**, apply the [monitoring Terraform stack](./datadog/main.tf) against the provisioned cluster. It installs the pinned Datadog Operator, creates the Secret Manager secret and configures the namespaces and deploy permissions. It adopts the existing app namespaces and roles when upgrading an initialized cluster. Use the same state bucket and project as the GKE stack and put `gke-gcloud-auth-plugin` on your PATH.
 
 ```sh
 terraform -chdir=deploy/datadog init -backend-config="bucket=$STATE_BUCKET"

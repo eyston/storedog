@@ -3,6 +3,7 @@ name: Deploy Storedog
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: storedog-production
@@ -10,6 +11,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -53,4 +55,4 @@ jobs:
         env:
           DD_RUM_APPLICATION_ID: ${{ vars.DD_RUM_APPLICATION_ID }}
           DD_RUM_CLIENT_TOKEN: ${{ vars.DD_RUM_CLIENT_TOKEN }}
-        run: ./deploy/release.sh --workloads-only
+        run: ./deploy/release.sh

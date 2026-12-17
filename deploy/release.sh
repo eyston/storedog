@@ -6,37 +6,28 @@ set -euo pipefail
 export DD_ENV="${DD_ENV:-production}"
 cd "$(dirname "$0")/.."
 
-if (( $# > 1 )) || [[ $# == 1 && $1 != --workloads-only && $1 != --bootstrap-only ]]; then
-  echo "Usage: $0 [--workloads-only | --bootstrap-only]" >&2
-  exit 2
-fi
-
 # Keep the operator's current kubectl context unchanged.
 release_dir=$(mktemp -d)
 trap 'rm -rf "$release_dir"' EXIT
 export KUBECONFIG="$release_dir/kubeconfig"
 gcloud container clusters get-credentials storedog --project="$PROJECT_ID" --zone=us-east1-b --dns-endpoint
-if [[ ${1:-} != --workloads-only ]]; then
-  kubectl apply -f deploy/namespaces.yaml
-
-  # Keep the password already used to initialize the database on a retry.
-  secret=$(kubectl -n storedog get secret storedog-secrets --ignore-not-found -o name)
-  if [[ -z "$secret" ]]; then
-    {
-      printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-      printf 'SECRET_KEY_BASE=%s\n' "$(openssl rand -hex 64)"
-    } | kubectl -n storedog create secret generic storedog-secrets --from-env-file=/dev/stdin
-  fi
-  if [[ ${1:-} == --bootstrap-only ]]; then
-    exit 0
-  fi
-fi
-
 : "${SD_TAG:?Set SD_TAG to the image tag from a successful Storedog build}"
 : "${DD_RUM_APPLICATION_ID:?Configure the Storedog RUM application ID}"
 : "${DD_RUM_CLIENT_TOKEN:?Configure the Storedog browser client token}"
 export SD_TAG REGISTRY_URL="us-east1-docker.pkg.dev/${PROJECT_ID}/storedog"
 export DD_SITE=datadoghq.com
+
+# Keep the password already used to initialize the database on a retry.
+secret=$(kubectl -n storedog get secret storedog-secrets --ignore-not-found -o name)
+if [[ -z "$secret" ]]; then
+  postgres_password=$(openssl rand -hex 32)
+  rails_secret=$(openssl rand -hex 64)
+  {
+    printf 'POSTGRES_PASSWORD=%s\n' "$postgres_password"
+    printf 'SECRET_KEY_BASE=%s\n' "$rails_secret"
+  } | kubectl -n storedog create secret generic storedog-secrets --from-env-file=/dev/stdin
+fi
+
 ./deploy/datadog/setup.sh
 
 # Apply the browser settings before the frontend builds its bundle. A change to the ConfigMap

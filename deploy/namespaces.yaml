@@ -1,9 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: storedog
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: fake-traffic

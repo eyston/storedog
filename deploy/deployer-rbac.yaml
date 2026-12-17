@@ -2,6 +2,14 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: storedog-deploy, namespace: storedog}
 rules:
+  # First deployment initializes the app credential. Subsequent releases reuse it.
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [storedog-secrets]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
   - apiGroups: [""]
     resources: [configmaps, services]
     verbs: [get, create, patch]

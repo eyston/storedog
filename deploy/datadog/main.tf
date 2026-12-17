@@ -107,7 +107,7 @@ resource "kubernetes_role_v1" "agent" {
 resource "kubernetes_role_v1" "postgres" {
   metadata {
     name      = "storedog-monitoring"
-    namespace = "storedog"
+    namespace = kubernetes_namespace_v1.app["storedog"].metadata[0].name
   }
   rule {
     api_groups     = [""]

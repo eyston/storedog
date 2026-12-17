@@ -25,7 +25,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   attribute_condition = join(" && ", [
     "assertion.repository_id == '${local.github_repository_id}'",
     "assertion.repository_owner_id == '${local.github_owner_id}'",
-    "assertion.event_name == 'push'",
+    "assertion.event_name in ['push', 'workflow_dispatch']",
     "assertion.ref == 'refs/heads/main'",
     "assertion.workflow_ref == 'eyston/storedog/.github/workflows/deploy.yml@refs/heads/main'",
   ])
