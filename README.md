@@ -50,23 +50,17 @@ Requests enter through Nginx. Nginx sends page requests to Next.js and forwards 
 
 ## Monitor with Datadog
 
-Storedog reports to Datadog. The Datadog Agent collects host, container and Kubernetes metrics, and logs from every container. It also runs the Postgres, Redis and NGINX integrations. Each application service sends APM traces and runtime metrics, and its logs include trace IDs so logs and traces link to each other. The storefront's browser code sends Real User Monitoring (RUM) sessions and browser errors, and requests to Storedog carry trace headers so RUM resources link to backend traces.
+For production, follow the [GKE setup and verification steps](./deploy/README.md#monitor-with-datadog). The normal application rollout deploys the tracers. A cluster administrator installs the Agent separately.
 
-| Workload | Datadog `service` | What it sends |
-| --- | --- | --- |
-| Next.js storefront | `store-frontend` | APM ([`dd-trace`](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/nodejs/)), logs, browser RUM and logs ([`lib/datadog.ts`](./services/frontend/lib/datadog.ts)) |
-| Rails API | `store-backend` | APM ([`datadog` gem](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/ruby/)), logs |
-| Sidekiq worker | `store-worker` | APM, logs |
-| Java ads service | `store-ads` | APM ([`dd-java-agent`](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/java/)), logs |
-| Discounts service | `store-discounts` | APM ([`ddtrace`](https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/python/)), logs |
-| Nginx service proxy | `service-proxy` | [NGINX](https://docs.datadoghq.com/integrations/nginx/) metrics, access logs |
-| Postgres | `postgres` | [Postgres](https://docs.datadoghq.com/integrations/postgres/) metrics, server logs |
-| Redis | `redis` | [Redis](https://docs.datadoghq.com/integrations/redisdb/) metrics, logs |
-| Puppeteer | `puppeteer` | logs |
+For local monitoring, add `docker-compose.datadog.yml` to either Compose file and inject the credentials for those commands. This example uses 1Password references; substitute your own item paths. Run the second command after Postgres is ready. It creates the monitoring login, and can be rerun after a password change.
 
-Production telemetry is tagged `env:production`, and `version` is the deployed commit SHA. To install the Agent on GKE and turn on RUM, see [Monitor with Datadog](./deploy/README.md#monitor-with-datadog) in the deployment guide.
-
-To send telemetry from your local stack, copy the [environment template](./.env.template) to `.env` and uncomment its Datadog block. Set your API key and site, and set `DD_TRACE_ENABLED=true`. `COMPOSE_PROFILES=datadog` adds the `datadog-agent` service. For RUM, also add a browser RUM application's ID and client token. Without the profile, the Agent doesn't start and tracing stays off.
+```sh
+export DD_API_KEY='op://Vault/Storedog/Datadog API key'
+export DATADOG_PG_PASSWORD='op://Vault/Storedog/Postgres monitoring password'
+export DD_TRACE_ENABLED=true
+op run -- docker compose -f docker-compose.yml -f docker-compose.datadog.yml up -d --build
+op run -- ./deploy/datadog/configure-postgres.sh docker compose exec -T postgres
+```
 
 ## Everyday development
 

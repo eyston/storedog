@@ -35,8 +35,7 @@ spec:
         tags.datadoghq.com/service: postgres
         tags.datadoghq.com/version: "${SD_TAG}"
       annotations:
-        # Datadog Postgres check. The Agent reads PG_PASSWORD from the `datadog-postgres`
-        # secret in its own namespace (deploy/datadog/datadog-agent.yaml).
+        # setup.sh provisions the monitoring role and the Agent credential.
         ad.datadoghq.com/postgres.checks: |
           {
             "postgres": {
@@ -56,11 +55,18 @@ spec:
             {
               "source": "postgresql",
               "service": "postgres",
+              "auto_multi_line_detection": false,
               "log_processing_rules": [
                 {
-                  "type": "multi_line",
-                  "name": "new_log_start_with_date",
-                  "pattern": "\\d{4}\\-(0?[1-9]|1[012])\\-(0?[1-9]|[12][0-9]|3[01])"
+                  "type": "include_at_match",
+                  "name": "server_diagnostics",
+                  "pattern": "^SQLSTATE [0-9A-Z]{5} (WARNING|ERROR|FATAL|PANIC):"
+                },
+                {
+                  "type": "mask_sequences",
+                  "name": "omit_diagnostic_payload",
+                  "pattern": "(?s):.*",
+                  "replace_placeholder": ": details omitted"
                 }
               ]
             }
@@ -69,9 +75,7 @@ spec:
       containers:
         - name: postgres
           image: ${REGISTRY_URL}/postgres:${SD_TAG}
-          # Write server logs to stderr so the Datadog Agent collects them with the other
-          # container logs. The image default writes them to files in /var/log/pg_log.
-          args: ["postgres", "-c", "config_file=/postgresql.conf", "-c", "logging_collector=off", "-c", "log_destination=stderr"]
+          args: ["postgres", "-c", "config_file=/postgresql-monitoring.conf"]
           ports:
             - containerPort: 5432
               name: postgres
@@ -86,14 +90,6 @@ spec:
                 secretKeyRef:
                   name: storedog-secrets
                   key: POSTGRES_PASSWORD
-            # Password for the read-only `datadog` user that the Datadog Postgres check
-            # uses. The container creates or updates the user at startup when it is set.
-            - name: DATADOG_PG_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: datadog-postgres
-                  key: password
-                  optional: true
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data

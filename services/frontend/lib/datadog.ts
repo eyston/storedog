@@ -46,7 +46,7 @@ export function initDatadogBrowser(): void {
     // Requests to this origin (Next.js API routes and /services/* behind Nginx) carry
     // trace headers, which links RUM resources to backend APM traces.
     allowedTracingUrls: [
-      (url: string) => url.startsWith(window.location.origin),
+      (url: string) => new URL(url, window.location.href).origin === window.location.origin,
     ],
   })
 

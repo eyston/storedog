@@ -40,7 +40,13 @@ spec:
     admissionController:
       enabled: false
   override:
+    clusterAgent:
+      annotations:
+        storedog-api-key-revision: "${API_KEY_REVISION}"
     nodeAgent:
+      annotations:
+        storedog-api-key-revision: "${API_KEY_REVISION}"
+        storedog-db-key-revision: "${PG_KEY_REVISION}"
       env:
         # Password for the read-only `datadog` Postgres user, used by the Postgres check
         # annotation on the postgres StatefulSet (%%env_PG_PASSWORD%%).
@@ -49,4 +55,3 @@ spec:
             secretKeyRef:
               name: datadog-postgres
               key: password
-              optional: true

@@ -1,6 +1,6 @@
 # Deploy Storedog on GKE
 
-Production runs on the `storedog` GKE Standard cluster in `us-east1-b`. Terraform manages the cluster, VPC, outbound NAT, Artifact Registry, Cloud Build staging bucket and service accounts. One private x86 node runs the store and the browser shopper. The storefront is reachable through its Kubernetes Service. The app currently uses a single replica per service. GKE exports system logs and metrics. The Datadog Agent sends metrics, logs and traces to Datadog. See [Monitor with Datadog](#monitor-with-datadog). Application logs are also available with `kubectl logs`.
+Production runs on the `storedog` GKE Standard cluster in `us-east1-b`. Terraform manages the cluster, VPC, outbound NAT, Artifact Registry, Cloud Build staging bucket and service accounts. One private x86 node runs the store and the browser shopper. The storefront is reachable through its Kubernetes Service. The app currently uses a single replica per service. GKE exports system logs and metrics. To enable Datadog metrics, logs and traces, see [Monitor with Datadog](#monitor-with-datadog). Application logs are also available with `kubectl logs`.
 
 ## Provision or update the infrastructure
 
@@ -72,40 +72,19 @@ In Cloudflare, set the `storedog` A record in `eyston.net` to the output address
 
 ## Monitor with Datadog
 
-The Datadog Agent runs in the `datadog` namespace. It is managed by the [Datadog Operator](https://docs.datadoghq.com/containers/datadog_operator/) and configured in [datadog-agent.yaml](./datadog/datadog-agent.yaml). The Agent collects host, container and Kubernetes metrics and events. It also collects logs from every container, and APM traces and runtime metrics from the application services. The Postgres, Redis and NGINX checks are configured with annotations on those workloads in [k8s-manifests](../k8s-manifests/storedog-app). Pods send traces and metrics to the Agent on their node through host ports 8126 and 8125.
+GitHub Actions builds and deploys the app on merge. A cluster admin runs this separate step from the deployed revision to enable telemetry on GKE. It requires a running Storedog database, Helm, kubectl, jq and the tools used for a manual release.
 
-Releases need no Datadog credentials. The manifests tag every workload with `env:production` and its service name, and set `version` to the commit SHA.
+1. Choose the target Datadog site and API key. For browser RUM, use the application ID and client token for the intended RUM application. The storefront samples 20% of sessions for Session Replay.
+2. Run setup. This example injects the API key for the command from 1Password. Substitute your own item reference.
 
-### Install the Agent
+   ```sh
+   export PROJECT_ID=your-storedog-project DD_SITE=datadoghq.com
+   # Optional browser settings: supply both values together.
+   # export DD_RUM_APPLICATION_ID=... DD_RUM_CLIENT_TOKEN=...
+   DD_API_KEY='op://Vault/Storedog/Datadog API key' op run -- ./deploy/datadog/setup.sh
+   ```
 
-Run this once with cluster-admin access. Run it again to rotate the API key, change the Agent configuration, or change the RUM settings. You need the same tools as the manual release, plus Helm. For RUM, create a browser RUM application in Datadog first and copy its application ID and client token.
+   Setup installs the Datadog Operator, provisions a dedicated `pg_monitor` login on the running database and stores its random password in the Agent namespace. It refuses to take over an existing unmanaged login. Rerun the same command to rotate the API key; it waits for both Agent rollouts. Supplying RUM settings also restarts the frontend to include them in the browser bundle.
+3. Verify the site under shopper traffic. Look for the `storedog` cluster and container CPU metrics, service logs with trace IDs, APM requests under `env:production`, and a RUM resource linked to its backend trace. To diagnose missing signals, run `kubectl -n datadog exec daemonset/datadog-agent -c agent -- agent status` against the Storedog cluster. Postgres sends error severity and SQLSTATE; raw statements, parameters and diagnostic message text are excluded from its exported logs.
 
-```sh
-export PROJECT_ID=<gcp-project-id>
-export DD_API_KEY=<datadog-api-key>
-export DD_SITE=datadoghq.com  # your Datadog site, for example datadoghq.eu
-export DD_RUM_APPLICATION_ID=<rum-application-id>  # optional
-export DD_RUM_CLIENT_TOKEN=<rum-client-token>      # optional
-./deploy/datadog/setup.sh
-```
-
-The [setup script](./datadog/setup.sh) does the following:
-
-- installs or upgrades the Datadog Operator
-- stores the API key in the `datadog-secret` secret
-- creates the password for a read-only `datadog` Postgres user in the `datadog-postgres` secret in both namespaces
-- applies the Agent configuration
-- stores the RUM settings in the `datadog-rum` ConfigMap
-
-Postgres creates the `datadog` user at startup, and the frontend builds the RUM settings into the storefront at startup. The script restarts Postgres when it creates the password, and restarts the frontend whenever you pass RUM settings.
-
-To confirm that the checks, APM and log collection are running, and that the Postgres check can log in:
-
-```sh
-gcloud container clusters get-credentials storedog \
-  --project="$PROJECT_ID" --zone=us-east1-b --dns-endpoint
-kubectl -n datadog get datadogagent
-kubectl -n datadog exec daemonset/datadog-agent -c agent -- agent status
-```
-
-In Datadog, filter on `env:production`. Look for the services in APM, the `storedog` cluster in Kubernetes, the logs of each service, and your RUM application. Puppeteer shops the store with a headless browser, so its visits appear as RUM sessions too.
+[Datadog Kubernetes installation](https://docs.datadoghq.com/containers/kubernetes/installation/) · [Postgres integration](https://docs.datadoghq.com/integrations/postgres/)

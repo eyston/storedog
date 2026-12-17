@@ -9,7 +9,7 @@ ENV POSTGRES_USER=postgres \
 
 # Copy SQL dump and PostgreSQL configuration
 COPY ./db/restore.sql /docker-entrypoint-initdb.d/
-COPY ./postgresql.conf /postgresql.conf
+COPY ./postgresql.conf ./postgresql-monitoring.conf /
 
 # Create log directory and set permissions
 RUN mkdir -p /var/log/pg_log && \

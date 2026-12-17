@@ -200,7 +200,7 @@ envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 
 ### Datadog
 
-The manifests configure Datadog unified service tagging, APM tracers, log sources and the Postgres, Redis and NGINX checks. `version` is set to `SD_TAG`. To send this telemetry to Datadog, install the Datadog Agent in the cluster with [the Datadog Operator or Helm](https://docs.datadoghq.com/containers/kubernetes/installation/). Enable log collection and APM, and expose APM on host port `8126` and DogStatsD on host port `8125`. The application pods reach the Agent on their node through `DD_AGENT_HOST`. [deploy/datadog/datadog-agent.yaml](../deploy/datadog/datadog-agent.yaml) is the production configuration. Its `PG_PASSWORD` variable must match the password in the `datadog-postgres` secret in the `storedog` namespace. Postgres uses that secret to create the `datadog` monitoring user. For browser RUM, create a `datadog-rum` ConfigMap in the `storedog` namespace with `application-id`, `client-token` and `site` keys.
+The workloads send traces and runtime metrics to the Agent on their node. See the [GKE configuration](../deploy/datadog/datadog-agent.yaml) and [setup guide](../deploy/README.md#monitor-with-datadog) for the required Agent ports, monitoring login and browser settings. For a separate cluster, use the [Datadog Kubernetes guide](https://docs.datadoghq.com/containers/kubernetes/installation/).
 
 ## Troubleshooting
 

@@ -18,34 +18,32 @@ trap 'rm -rf "$work_dir"' EXIT
 export KUBECONFIG="$work_dir/kubeconfig"
 gcloud container clusters get-credentials storedog --project="$PROJECT_ID" --zone=us-east1-b --dns-endpoint
 
-apply_secret() { # <namespace> <name>, KEY=value lines on stdin
-  kubectl -n "$1" create secret generic "$2" --from-env-file=/dev/stdin --dry-run=client -o yaml |
-    kubectl apply -f -
-}
-
 kubectl apply -f deploy/namespaces.yaml
 kubectl create namespace datadog --dry-run=client -o yaml | kubectl apply -f -
 
 # Datadog Operator. https://docs.datadoghq.com/containers/datadog_operator/
 helm repo add datadog https://helm.datadoghq.com --force-update
-helm upgrade --install datadog-operator datadog/datadog-operator --namespace datadog --wait
+helm upgrade --install datadog-operator datadog/datadog-operator --version 2.33.0 --namespace datadog --wait
 
-printf 'api-key=%s\n' "$DD_API_KEY" | apply_secret datadog datadog-secret
+# The Secret revision in each Agent pod template makes both first install and key rotation observable.
+API_KEY_REVISION=$(printf 'api-key=%s\n' "$DD_API_KEY" |
+  kubectl -n datadog create secret generic datadog-secret --from-env-file=/dev/stdin --dry-run=client -o yaml |
+  kubectl apply --server-side --field-manager=storedog-setup -f - -o jsonpath='{.metadata.resourceVersion}')
+export API_KEY_REVISION
 
-# Password for the read-only `datadog` Postgres user. The postgres container creates the
-# user with it at startup, and the Agent's Postgres check logs in with it.
-pg_password=$(kubectl -n storedog get secret datadog-postgres --ignore-not-found \
-  -o jsonpath='{.data.password}' | base64 --decode)
-new_pg_password=false
-if [[ -z "$pg_password" ]]; then
-  pg_password=$(openssl rand -hex 32)
-  new_pg_password=true
+# Keep one authoritative credential. A competing first installer fails on create and can safely retry.
+existing=$(kubectl -n datadog get secret datadog-postgres --ignore-not-found -o name)
+if [[ -z "$existing" ]]; then
+  password=$(openssl rand -hex 32)
+  printf 'password=%s\n' "$password" | kubectl -n datadog create secret generic datadog-postgres --from-env-file=/dev/stdin
 fi
-for namespace in storedog datadog; do
-  printf 'password=%s\n' "$pg_password" | apply_secret "$namespace" datadog-postgres
-done
+pg_secret=$(kubectl -n datadog get secret datadog-postgres -o json)
+PG_KEY_REVISION=$(jq -er '.metadata.resourceVersion' <<< "$pg_secret")
+pg_password=$(jq -er '.data.password' <<< "$pg_secret" | base64 --decode)
+export PG_KEY_REVISION
+DATADOG_PG_PASSWORD="$pg_password" ./deploy/datadog/configure-postgres.sh kubectl -n storedog exec -i statefulset/postgres --
 
-envsubst '${DD_SITE}' < deploy/datadog/datadog-agent.yaml | kubectl apply -f -
+envsubst '${DD_SITE} ${API_KEY_REVISION} ${PG_KEY_REVISION}' < deploy/datadog/datadog-agent.yaml | kubectl apply -f -
 
 # Browser RUM settings. The frontend inlines them when it builds at startup.
 if [[ -n "${DD_RUM_APPLICATION_ID:-}" ]]; then
@@ -54,18 +52,18 @@ if [[ -n "${DD_RUM_APPLICATION_ID:-}" ]]; then
     --from-literal=client-token="$DD_RUM_CLIENT_TOKEN" \
     --from-literal=site="$DD_SITE" \
     --dry-run=client -o yaml | kubectl apply -f -
-fi
-
-# Running pods read these settings only at startup.
-if [[ $new_pg_password == true ]] && kubectl -n storedog get statefulset postgres >/dev/null 2>&1; then
-  kubectl -n storedog rollout restart statefulset/postgres
-  kubectl -n storedog rollout status statefulset/postgres --timeout=15m
-fi
-if [[ -n "${DD_RUM_APPLICATION_ID:-}" ]] && kubectl -n storedog get deployment frontend >/dev/null 2>&1; then
   kubectl -n storedog rollout restart deployment/frontend
   kubectl -n storedog rollout status deployment/frontend --timeout=15m
 fi
 
-# The Operator creates the Agent DaemonSet and Cluster Agent asynchronously.
-kubectl -n datadog wait datadogagent/datadog --for=jsonpath='{.status.agent.state}'=Running --timeout=10m
-kubectl -n datadog get datadogagent,pods
+# Wait for the Operator to apply this revision before watching either rollout.
+for component in daemonset/datadog-agent deployment/datadog-cluster-agent; do
+  kubectl -n datadog wait --for=create "$component" --timeout=10m
+  kubectl -n datadog wait "$component" \
+    --for="jsonpath={.spec.template.metadata.annotations.storedog-api-key-revision}=$API_KEY_REVISION" --timeout=10m
+  if [[ "$component" == daemonset/* ]]; then
+    kubectl -n datadog wait "$component" \
+      --for="jsonpath={.spec.template.metadata.annotations.storedog-db-key-revision}=$PG_KEY_REVISION" --timeout=10m
+  fi
+  kubectl -n datadog rollout status "$component" --timeout=10m
+done
