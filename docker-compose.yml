@@ -1,5 +1,24 @@
 services:
+  datadog:
+    extends:
+      file: compose.agent.yml
+      service: agent
   frontend:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"frontend"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: frontend
+    environment:
+      - DD_AGENT_HOST=datadog
+      - DD_ENV=${DD_ENV:-local}
+      - DD_VERSION=${DD_VERSION:-dev}
+      - DD_SERVICE=frontend
+      - DD_LOGS_INJECTION=true
+      - NEXT_PUBLIC_DD_APPLICATION_ID=01b8c911-cc43-4f28-a136-62e1e05a0e0a
+      - NEXT_PUBLIC_DD_CLIENT_TOKEN=${DD_CLIENT_TOKEN}
+      - NEXT_PUBLIC_DD_ENV=${DD_ENV:-local}
+      - NEXT_PUBLIC_DD_VERSION=${DD_VERSION:-dev}
     build: ./services/frontend
     command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run prod}"
     depends_on:
@@ -8,6 +27,17 @@ services:
     networks:
       - storedog-network
   backend:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"backend"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: backend
+    environment:
+      - DD_AGENT_HOST=datadog
+      - DD_ENV=${DD_ENV:-local}
+      - DD_VERSION=${DD_VERSION:-dev}
+      - DD_SERVICE=backend
+      - DD_LOGS_INJECTION=true
     build: ./services/backend
     command: bundle exec rails s -b 0.0.0.0 -p 4000 --pid /app/tmp/pids/server.pid
     depends_on:
@@ -18,6 +48,11 @@ services:
     networks:
       - storedog-network
   worker:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"ruby","service":"worker"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: worker
     build: ./services/backend
     command: bundle exec sidekiq -C config/sidekiq.yml
     depends_on:
@@ -30,27 +65,58 @@ services:
     networks:
       - storedog-network
     environment:
+      - DD_AGENT_HOST=datadog
+      - DD_ENV=${DD_ENV:-local}
+      - DD_VERSION=${DD_VERSION:-dev}
+      - DD_SERVICE=worker
+      - DD_LOGS_INJECTION=true
       - WORKER=true
   discounts:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"discounts"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: discounts
+    environment:
+      - DD_AGENT_HOST=datadog
+      - DD_ENV=${DD_ENV:-local}
+      - DD_VERSION=${DD_VERSION:-dev}
+      - DD_SERVICE=discounts
+      - DD_LOGS_INJECTION=true
     build: ./services/discounts
-    command: flask run --port=2814 --host=0.0.0.0
+    command: ddtrace-run flask run --port=2814 --host=0.0.0.0
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - storedog-network
   ads:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"java","service":"ads"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: ads
     build: ./services/ads/java
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      - DD_AGENT_HOST=datadog
+      - DD_ENV=${DD_ENV:-local}
+      - DD_VERSION=${DD_VERSION:-dev}
+      - DD_SERVICE=ads
+      - DD_LOGS_INJECTION=true
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_HOST=postgres
     networks:
       - storedog-network
   service-proxy:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nginx","service":"nginx"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: nginx
     build: ./services/nginx
     restart: always
     ports:
@@ -64,6 +130,11 @@ services:
     environment:
       - ENABLE_SSL=${ENABLE_SSL:-true}
   postgres:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"postgresql","service":"postgres"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: postgres
     build: ./services/postgres
     restart: always
     healthcheck:
@@ -79,12 +150,22 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
   redis:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"redis","service":"redis"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: redis
     image: redis:6.2-alpine
     volumes:
       - 'redis:/data'
     networks:
       - storedog-network
   puppeteer:
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"nodejs","service":"puppeteer"}]'
+      com.datadoghq.tags.env: ${DD_ENV:-local}
+      com.datadoghq.tags.version: ${DD_VERSION:-dev}
+      com.datadoghq.tags.service: puppeteer
     build: ./services/puppeteer
     platform: linux/amd64
     environment:

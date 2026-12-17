@@ -25,4 +25,5 @@ ENV APP_HOME=/usr/app/ \
 WORKDIR $APP_HOME
 COPY --from=temp_build_image /usr/app/build/libs/store-ads.jar store-ads.jar
 
-ENTRYPOINT ["java", "-jar", "store-ads.jar"]
+ADD https://dtdg.co/latest-java-tracer /opt/dd-java-agent.jar
+ENTRYPOINT ["java", "-javaagent:/opt/dd-java-agent.jar", "-jar", "store-ads.jar"]

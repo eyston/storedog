@@ -28,7 +28,12 @@ spec:
       app: service-proxy
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/service-proxy.logs: '[{"source":"nginx","service":"nginx"}]'
       labels:
+        tags.datadoghq.com/env: storedog
+        tags.datadoghq.com/version: "${SD_TAG}"
+        tags.datadoghq.com/service: nginx
         app: service-proxy
         team: edge
     spec:
