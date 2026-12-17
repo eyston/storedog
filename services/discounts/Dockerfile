@@ -18,6 +18,7 @@ RUN  echo 'test:test' | chpasswd
 USER test
 
 # Bring in app
+ENV DD_TRACE_ENABLED=false
 WORKDIR /app
 COPY . .
 
@@ -34,6 +35,6 @@ ENV FLASK_APP=discounts.py \
 RUN pip install --no-cache-dir -r requirements.txt
 
 # required to get logs out of the container
-ENTRYPOINT ["/usr/bin/dumb-init", "--"]
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "ddtrace-run"]
 
 CMD ["sh", "-c", "flask run --port=2814 --host=0.0.0.0"]

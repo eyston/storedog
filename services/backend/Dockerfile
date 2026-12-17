@@ -23,6 +23,7 @@ RUN apt-get update -yq \
 RUN apt-get clean -qy \
   && rm -rf /var/lib/apt/lists/*
 
+ENV DD_TRACE_ENABLED=false
 WORKDIR /app
 
 ENV BUNDLE_GEMFILE=/app/Gemfile \

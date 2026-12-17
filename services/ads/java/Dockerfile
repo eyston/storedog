@@ -22,7 +22,9 @@ ENV APP_HOME=/usr/app/ \
     POSTGRES_USER=postgres \
     POSTGRES_HOST=postgres
 
+ENV DD_TRACE_ENABLED=false
 WORKDIR $APP_HOME
 COPY --from=temp_build_image /usr/app/build/libs/store-ads.jar store-ads.jar
 
-ENTRYPOINT ["java", "-jar", "store-ads.jar"]
+ADD https://dtdg.co/latest-java-tracer /usr/app/dd-java-agent.jar
+ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]

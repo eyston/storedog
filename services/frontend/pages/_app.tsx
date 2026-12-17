@@ -1,3 +1,4 @@
+import { initRum } from '@lib/rum'
 import '@assets/main.css'
 import '@assets/chrome-bug.css'
 import 'keen-slider/keen-slider.min.css'
@@ -9,6 +10,8 @@ import { CartProvider } from '@lib/CartContext'
 import { Head } from '@components/common'
 import { ManagedUIContext } from '@components/ui/context'
 import ErrorBoundary from '@components/ErrorBoundary'
+
+initRum()
 
 const Noop: FC = ({ children }) => <>{children}</>
 

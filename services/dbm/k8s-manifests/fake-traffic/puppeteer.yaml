@@ -13,7 +13,12 @@ spec:
       app: puppeteer
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/puppeteer.logs: '[{"source":"nodejs","service":"storedog-puppeteer"}]'
       labels:
+        tags.datadoghq.com/env: storedog
+        tags.datadoghq.com/service: storedog-puppeteer
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: puppeteer
         team: frontend
     spec:

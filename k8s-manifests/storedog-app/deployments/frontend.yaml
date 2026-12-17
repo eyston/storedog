@@ -24,7 +24,12 @@ spec:
       app: store-frontend-api
   template:
     metadata:
+      annotations:
+        ad.datadoghq.com/frontend.logs: '[{"source":"nodejs","service":"storedog-frontend"}]'
       labels:
+        tags.datadoghq.com/env: storedog
+        tags.datadoghq.com/service: storedog-frontend
+        tags.datadoghq.com/version: "${SD_TAG}"
         app: store-frontend-api
         team: frontend
     spec:
@@ -43,6 +48,29 @@ spec:
             - containerPort: 3000
           command: ["npm", "run", "prod"]
           env:
+            - name: DD_TRACE_ENABLED
+              value: "true"
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_SERVICE
+              value: storedog-frontend
+            - name: DD_ENV
+              value: storedog
+            - name: DD_VERSION
+              value: "${SD_TAG}"
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: NEXT_PUBLIC_DD_RUM_CLIENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: storedog-rum
+                  key: client-token
+            - name: NEXT_PUBLIC_DD_ENV
+              value: storedog
+            - name: NEXT_PUBLIC_DD_VERSION
+              value: "${SD_TAG}"
             - name: NEXT_PUBLIC_ADS_ROUTE
               valueFrom:
                 configMapKeyRef:

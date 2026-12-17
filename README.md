@@ -81,3 +81,5 @@ provision_ssl_certificate: true
 ```
 
 See the [Kubernetes setup guide](./k8s-manifests/README.md) for cluster deployment, including how to run with HTTP on a local cluster.
+
+See [Datadog monitoring](DATADOG.md) for Compose and Kubernetes setup.

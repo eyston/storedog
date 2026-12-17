@@ -14,6 +14,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
   NEXT_PUBLIC_SPREE_IMAGE_HOST=/services/backend \
   NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN=service-proxy
 
+ENV DD_TRACE_ENABLED=false
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
