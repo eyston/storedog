@@ -4,6 +4,8 @@ set -euo pipefail
 : "${PROJECT_ID:?Set PROJECT_ID to the GCP project containing the storedog cluster}"
 : "${SD_TAG:?Set SD_TAG to the image tag from a successful Storedog build}"
 export SD_TAG REGISTRY_URL="us-east1-docker.pkg.dev/${PROJECT_ID}/storedog"
+# Datadog `env` tag for every workload (tags.datadoghq.com/env and DD_ENV).
+export DD_ENV="${DD_ENV:-production}"
 cd "$(dirname "$0")/.."
 
 if (( $# > 1 )) || [[ $# == 1 && $1 != --workloads-only ]]; then
@@ -30,7 +32,7 @@ if (( $# == 0 )); then
 fi
 
 kubectl kustomize k8s-manifests/gke |
-  envsubst '${REGISTRY_URL} ${SD_TAG}' > "$release_dir/workloads.yaml"
+  envsubst '${REGISTRY_URL} ${SD_TAG} ${DD_ENV}' > "$release_dir/workloads.yaml"
 kubectl apply -f "$release_dir/workloads.yaml"
 kubectl -n storedog rollout status statefulset --timeout=15m
 kubectl -n storedog rollout status deployment --timeout=15m

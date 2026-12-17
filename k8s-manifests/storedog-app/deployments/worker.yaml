@@ -5,6 +5,9 @@ metadata:
   labels:
     app: store-worker
     team: backend
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: store-worker
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   replicas: 1
   selector:
@@ -15,6 +18,11 @@ spec:
       labels:
         app: store-worker
         team: backend
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: store-worker
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        ad.datadoghq.com/worker.logs: '[{"source":"ruby","service":"store-worker"}]'
     spec:
       initContainers:
         - name: wait-for-db
@@ -25,6 +33,28 @@ spec:
           image: ${REGISTRY_URL}/backend:${SD_TAG}
           command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
           env:
+            # Datadog unified service tagging and APM.
+            # https://docs.datadoghq.com/getting_started/tagging/unified_service_tagging/?tab=kubernetes
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: DD_RUNTIME_METRICS_ENABLED
+              value: "true"
             - name: WORKER
               value: "true"
             - name: REDIS_URL

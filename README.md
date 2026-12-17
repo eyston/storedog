@@ -48,6 +48,20 @@ Requests enter through Nginx. Nginx sends page requests to Next.js and forwards 
 | Routing between the browser and services | [Nginx routes](./services/nginx/default.conf.template) |
 | The automated shopper’s journey | [Puppeteer script](./services/puppeteer/scripts/puppeteer.js) |
 
+## Monitor with Datadog
+
+For production, follow the [GKE setup and verification steps](./deploy/README.md#monitor-with-datadog). The normal application rollout deploys the tracers. A cluster administrator installs the Agent separately.
+
+For local monitoring, add `docker-compose.datadog.yml` to either Compose file and inject the credentials for those commands. This example uses 1Password references; substitute your own item paths. Run the second command after Postgres is ready. It creates the monitoring login, and can be rerun after a password change.
+
+```sh
+export DD_API_KEY='op://Vault/Storedog/Datadog API key'
+export DATADOG_PG_PASSWORD='op://Vault/Storedog/Postgres monitoring password'
+export DD_TRACE_ENABLED=true
+op run -- docker compose -f docker-compose.yml -f docker-compose.datadog.yml up -d --build
+op run -- ./deploy/datadog/configure-postgres.sh docker compose exec -T postgres
+```
+
 ## Everyday development
 
 The [development Compose file](./docker-compose.dev.yml) mounts the frontend and Rails source into their containers. Next.js runs in development mode. To watch both sides of a request while you work:

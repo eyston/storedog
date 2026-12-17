@@ -1,0 +1,35 @@
+# Add to either Storedog Compose file to enable the local Datadog Agent.
+# The base stacks retain local Postgres file logs when the overlay is absent.
+services:
+  postgres:
+    command: ["postgres", "-c", "config_file=/postgresql-monitoring.conf"]
+    labels:
+      com.datadoghq.ad.checks: '{"postgres":{"init_config":{},"instances":[{"host":"%%host%%","port":5432,"username":"datadog","password":"%%env_PG_PASSWORD%%"}]}}'
+      com.datadoghq.ad.logs: '[{"source":"postgresql","service":"postgres","auto_multi_line_detection":false,"log_processing_rules":[{"type":"include_at_match","name":"server_diagnostics","pattern":"^SQLSTATE [0-9A-Z]{5} (WARNING|ERROR|FATAL|PANIC):"},{"type":"mask_sequences","name":"omit_diagnostic_payload","pattern":"(?s):.*","replace_placeholder":": details omitted"}]}]'
+  datadog-agent:
+    image: registry.datadoghq.com/agent:7
+    pid: host
+    cgroup: host
+    environment:
+      - DD_API_KEY=${DD_API_KEY:?Supply DD_API_KEY from your secret manager}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
+      - DD_ENV=${DD_ENV:-development}
+      - DD_LOGS_ENABLED=true
+      - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=false
+      - DD_LOGS_CONFIG_AUTO_MULTI_LINE_DETECTION=true
+      - DD_APM_ENABLED=true
+      - DD_APM_NON_LOCAL_TRAFFIC=true
+      - DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true
+      # Password for the read-only `datadog` Postgres user (%%env_PG_PASSWORD%% in the postgres labels).
+      - PG_PASSWORD=${DATADOG_PG_PASSWORD:?Supply the Postgres monitoring password}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - datadog_run:/opt/datadog-agent/run:rw
+    networks:
+      - storedog-network
+
+volumes:
+  datadog_run:

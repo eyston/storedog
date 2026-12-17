@@ -147,6 +147,12 @@ To use the Python ads service, replace the `ads` definition with the following i
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_HOST=postgres
+      - DD_SERVICE=store-ads-python
+      - DD_ENV=${DD_ENV:-development}
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_ENABLED=${DD_TRACE_ENABLED:-false}
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"python","service":"store-ads-python"}]'
     volumes: # Only used in development
       - ./services/ads/python:/app
     networks:

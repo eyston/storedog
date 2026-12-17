@@ -1,4 +1,10 @@
 module.exports = {
+  // Expose the server's Datadog unified service tags to the browser RUM SDK (lib/datadog.ts).
+  env: {
+    DD_RUM_SERVICE: process.env.DD_SERVICE || 'store-frontend',
+    DD_RUM_ENV: process.env.DD_ENV || '',
+    DD_RUM_VERSION: process.env.DD_VERSION || '',
+  },
   productionBrowserSourceMaps: true,
   eslint: {
     // Warning: This allows production builds to successfully complete even if

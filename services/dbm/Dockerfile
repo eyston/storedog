@@ -22,4 +22,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Set default Flask app and development environment
 ENV FLASK_APP=dbm.py
 
-CMD ["gunicorn", "--bind", "0.0.0.0:7595", "dbm:app"]
+# ddtrace-run loads the Datadog tracer before Gunicorn starts.
+# https://docs.datadoghq.com/tracing/trace_collection/dd_libraries/python/
+CMD ["ddtrace-run", "gunicorn", "--bind", "0.0.0.0:7595", "dbm:app"]

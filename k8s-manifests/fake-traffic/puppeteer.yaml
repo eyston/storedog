@@ -6,6 +6,9 @@ metadata:
   labels:
     app: puppeteer
     team: frontend
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: puppeteer
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   replicas: 1
   selector:
@@ -16,6 +19,11 @@ spec:
       labels:
         app: puppeteer
         team: frontend
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: puppeteer
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        ad.datadoghq.com/puppeteer.logs: '[{"source":"nodejs","service":"puppeteer"}]'
     spec:
       containers:
         - name: puppeteer

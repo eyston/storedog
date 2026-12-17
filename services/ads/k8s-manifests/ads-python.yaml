@@ -17,6 +17,9 @@ metadata:
   labels:
     app: store-ads-python
     team: advertisements
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: store-ads-python
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   replicas: 1
   selector:
@@ -27,6 +30,11 @@ spec:
       labels:
         app: store-ads-python
         team: advertisements
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: store-ads-python
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        ad.datadoghq.com/ads-python.logs: '[{"source":"python","service":"store-ads-python"}]'
     spec:
       initContainers:
         - name: wait-for-db
@@ -38,6 +46,28 @@ spec:
           ports:
             - containerPort: 3030
           env:
+            # Datadog unified service tagging and APM.
+            # https://docs.datadoghq.com/getting_started/tagging/unified_service_tagging/?tab=kubernetes
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_AGENT_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: DD_RUNTIME_METRICS_ENABLED
+              value: "true"
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

@@ -101,6 +101,7 @@ The deployment process uses several environment variables to template image loca
 | `REGISTRY_URL`                | Container registry base URL                 | `localhost:5000`               |
 | `SD_TAG`                      | Storedog image tag/version                  | `latest`                       |
 | `ENABLE_SSL`                  | Enables TLS on the `service-proxy` (nginx) pod. `true` or `false` | `true`           |
+| `DD_ENV`                      | Datadog `env` tag for every workload (`tags.datadoghq.com/env`) | `development`    |
 
 Set these variables in your shell before running the deployment commands. See the deployment steps below for usage examples.
 
@@ -121,6 +122,7 @@ If you publish the images to your own registry, set `REGISTRY_URL` and `SD_TAG` 
 
 ```bash
 export ENABLE_SSL=${ENABLE_SSL:-true}
+export DD_ENV=${DD_ENV:-development}
 ```
 
 > [!IMPORTANT]
@@ -195,6 +197,10 @@ The following command sets variables and deploys Puppeteer.
 ```bash
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
+
+### Datadog
+
+The workloads send traces and runtime metrics to the Agent on their node. See the [GKE configuration](../deploy/datadog/datadog-agent.yaml) and [setup guide](../deploy/README.md#monitor-with-datadog) for the required Agent ports, monitoring login and browser settings. For a separate cluster, use the [Datadog Kubernetes guide](https://docs.datadoghq.com/containers/kubernetes/installation/).
 
 ## Troubleshooting
 

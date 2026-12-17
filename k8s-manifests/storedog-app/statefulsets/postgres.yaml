@@ -17,6 +17,9 @@ metadata:
   labels:
     app: store-db
     team: database
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: postgres
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   serviceName: postgres
   replicas: 1
@@ -28,10 +31,51 @@ spec:
       labels:
         app: store-db
         team: database
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: postgres
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        # setup.sh provisions the monitoring role and the Agent credential.
+        ad.datadoghq.com/postgres.checks: |
+          {
+            "postgres": {
+              "init_config": {},
+              "instances": [
+                {
+                  "host": "%%host%%",
+                  "port": "5432",
+                  "username": "datadog",
+                  "password": "%%env_PG_PASSWORD%%"
+                }
+              ]
+            }
+          }
+        ad.datadoghq.com/postgres.logs: |
+          [
+            {
+              "source": "postgresql",
+              "service": "postgres",
+              "auto_multi_line_detection": false,
+              "log_processing_rules": [
+                {
+                  "type": "include_at_match",
+                  "name": "server_diagnostics",
+                  "pattern": "^SQLSTATE [0-9A-Z]{5} (WARNING|ERROR|FATAL|PANIC):"
+                },
+                {
+                  "type": "mask_sequences",
+                  "name": "omit_diagnostic_payload",
+                  "pattern": "(?s):.*",
+                  "replace_placeholder": ": details omitted"
+                }
+              ]
+            }
+          ]
     spec:
       containers:
         - name: postgres
           image: ${REGISTRY_URL}/postgres:${SD_TAG}
+          args: ["postgres", "-c", "config_file=/postgresql-monitoring.conf"]
           ports:
             - containerPort: 5432
               name: postgres

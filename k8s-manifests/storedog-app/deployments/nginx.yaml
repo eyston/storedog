@@ -21,6 +21,9 @@ metadata:
   labels:
     app: service-proxy
     team: edge
+    tags.datadoghq.com/env: "${DD_ENV}"
+    tags.datadoghq.com/service: service-proxy
+    tags.datadoghq.com/version: "${SD_TAG}"
 spec:
   replicas: 1
   selector:
@@ -31,6 +34,19 @@ spec:
       labels:
         app: service-proxy
         team: edge
+        tags.datadoghq.com/env: "${DD_ENV}"
+        tags.datadoghq.com/service: service-proxy
+        tags.datadoghq.com/version: "${SD_TAG}"
+      annotations:
+        # Datadog NGINX check (stub_status on port 81, see services/nginx/status.conf) and logs.
+        ad.datadoghq.com/service-proxy.checks: |
+          {
+            "nginx": {
+              "init_config": {},
+              "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]
+            }
+          }
+        ad.datadoghq.com/service-proxy.logs: '[{"source":"nginx","service":"service-proxy"}]'
     spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
