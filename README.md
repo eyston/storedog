@@ -50,7 +50,7 @@ Requests enter through Nginx. Nginx sends page requests to Next.js and forwards 
 
 ## Monitor with Datadog
 
-For production, follow the [GKE setup and verification steps](./deploy/README.md#monitor-with-datadog). The normal application rollout deploys the tracers. A cluster administrator installs the Agent separately.
+The production deploy configures the GKE Agents, Postgres monitoring and browser RUM, and rolls out the instrumented workloads. See [production credentials and verification](./deploy/README.md#monitor-with-datadog).
 
 For local monitoring, add `docker-compose.datadog.yml` to either Compose file and inject the credentials for those commands. This example uses 1Password references; substitute your own item paths. Run the second command after Postgres is ready. It creates the monitoring login, and can be rerun after a password change.
 

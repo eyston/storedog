@@ -1,6 +1,6 @@
 # Deploy Storedog on GKE
 
-Production runs on the `storedog` GKE Standard cluster in `us-east1-b`. Terraform manages the cluster, VPC, outbound NAT, Artifact Registry, Cloud Build staging bucket and service accounts. One private x86 node runs the store and the browser shopper. The storefront is reachable through its Kubernetes Service. The app currently uses a single replica per service. GKE exports system logs and metrics. To enable Datadog metrics, logs and traces, see [Monitor with Datadog](#monitor-with-datadog). Application logs are also available with `kubectl logs`.
+Production runs on the `storedog` GKE Standard cluster in `us-east1-b`. Terraform manages the cluster, VPC, outbound NAT, Artifact Registry, Cloud Build staging bucket and service accounts. One private x86 node runs the store and the browser shopper. The storefront is reachable through its Kubernetes Service. The app currently uses a single replica per service. GKE exports system logs and metrics. For Datadog deployment credentials and verification, see [Monitor with Datadog](#monitor-with-datadog). Application logs are also available with `kubectl logs`.
 
 ## Provision or update the infrastructure
 
@@ -18,31 +18,20 @@ terraform -chdir=deploy/gke apply release.tfplan
 
 ## Deployments from GitHub
 
-The [deploy workflow](../.github/workflows/deploy.yml) runs on pushes to `main`. GitHub authenticates as `storedog-deploy` through Workload Identity Federation. Cloud Build builds and publishes all seven images with the commit SHA. Releases run one at a time. A build superseded by a newer commit on `main` skips rollout. Follow the Actions run for rollout status and the Cloud Build link for build logs.
+The [deploy workflow](../.github/workflows/deploy.yml) runs on pushes to `main` or on demand for `main`. GitHub signs in as `storedog-deploy` through Workload Identity Federation. Cloud Build publishes seven images tagged with the commit SHA. Releases run one at a time and a superseded revision skips rollout.
 
-For a new cluster, complete the first manual release below to initialize the namespaces and credentials. Then connect kubectl to the cluster and configure its CI permissions and GitHub repository variables once:
+**From an empty cluster**, apply `deploy/gke` as above, then apply the [monitoring and cluster bootstrap stack](#monitor-with-datadog) and supply the Datadog credentials. Terraform creates the namespaces and CI permissions. On the first release, the workflow generates random database and Rails credentials. It reuses them on subsequent releases.
+
+Set the GitHub repository variables for the target project and start the release:
 
 ```sh
-gcloud container clusters get-credentials storedog \
-  --project="$PROJECT_ID" --zone=us-east1-b --dns-endpoint
-envsubst '${PROJECT_ID}' < deploy/deployer-rbac.yaml | kubectl apply -f -
 gh variable set GCP_PROJECT_ID --repo eyston/storedog --body "$PROJECT_ID"
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo eyston/storedog \
   --body "$(terraform -chdir=deploy/gke output -raw github_workload_identity_provider)"
+gh workflow run deploy.yml --repo eyston/storedog --ref main
 ```
 
-The Terraform configuration grants deployment credentials to this repository's deploy workflow on pushes to `main`. The Kubernetes roles let it update Storedog and the browser shopper. Infrastructure updates still use the Terraform commands above.
-
-## Manual release and initial setup
-
-From a clean checkout of the revision you want to deploy, run the same image build as CI and initialize or update the workloads:
-
-```sh
-export SD_TAG=$(git rev-parse HEAD)
-./deploy/build.sh && ./deploy/release.sh
-```
-
-The release script uses kubectl, envsubst and OpenSSL. It creates the app namespaces and initial database and Rails credentials, applies the [GKE manifests](../k8s-manifests/gke), and waits for the workloads. Subsequent releases reuse the credentials and disks. CI runs it with `--workloads-only` on the initialized cluster.
+The workflow waits for the Agents and app workloads and checks the Postgres monitoring login. For a newly created public endpoint, finish [IAP and DNS](#publish-the-storefront-with-iap) after this release creates the GKE network endpoint group.
 
 To use kubectl interactively and verify a purchase:
 
@@ -72,19 +61,28 @@ In Cloudflare, set the `storedog` A record in `eyston.net` to the output address
 
 ## Monitor with Datadog
 
-GitHub Actions builds and deploys the app on merge. A cluster admin runs this separate step from the deployed revision to enable telemetry on GKE. It requires a running Storedog database, Helm, kubectl, jq and the tools used for a manual release.
+Every production release reads the latest API key from Secret Manager, validates it with Datadog US1, applies the Agent configuration and waits for the Node and Cluster Agents. It applies the browser settings before rolling out the frontend, then creates or updates the read-only Postgres monitoring login and tests it against the database. A failure in any of these steps fails the deploy.
 
-1. Choose the target Datadog site and API key. For browser RUM, use the application ID and client token for the intended RUM application. The storefront samples 20% of sessions for Session Replay.
-2. Run setup. This example injects the API key for the command from 1Password. Substitute your own item reference.
+**Before the first monitored release**, apply the [monitoring Terraform stack](./datadog/main.tf) against the provisioned cluster. It installs the pinned Datadog Operator, creates the Secret Manager secret and configures the namespaces and deploy permissions. It adopts the existing app namespaces and roles when upgrading an initialized cluster. Use the same state bucket and project as the GKE stack and put `gke-gcloud-auth-plugin` on your PATH.
 
-   ```sh
-   export PROJECT_ID=your-storedog-project DD_SITE=datadoghq.com
-   # Optional browser settings: supply both values together.
-   # export DD_RUM_APPLICATION_ID=... DD_RUM_CLIENT_TOKEN=...
-   DD_API_KEY='op://Vault/Storedog/Datadog API key' op run -- ./deploy/datadog/setup.sh
-   ```
+```sh
+terraform -chdir=deploy/datadog init -backend-config="bucket=$STATE_BUCKET"
+terraform -chdir=deploy/datadog plan -out=monitoring.tfplan
+terraform -chdir=deploy/datadog apply monitoring.tfplan
+```
 
-   Setup installs the Datadog Operator, provisions a dedicated `pg_monitor` login on the running database and stores its random password in the Agent namespace. It refuses to take over an existing unmanaged login. Rerun the same command to rotate the API key; it waits for both Agent rollouts. Supplying RUM settings also restarts the frontend to include them in the browser bundle.
-3. Verify the site under shopper traffic. Look for the `storedog` cluster and container CPU metrics, service logs with trace IDs, APM requests under `env:production`, and a RUM resource linked to its backend trace. To diagnose missing signals, run `kubectl -n datadog exec daemonset/datadog-agent -c agent -- agent status` against the Storedog cluster. Postgres sends error severity and SQLSTATE; raw statements, parameters and diagnostic message text are excluded from its exported logs.
+Add the target org's Agent API key directly to Secret Manager. This example reads the value from 1Password over stdin. Set the two GitHub Actions repository variables from the target browser RUM application. Both browser values are public in the storefront bundle.
+
+```sh
+set -o pipefail
+op read --no-newline 'op://Vault/Storedog/Datadog API key' |
+  gcloud secrets versions add storedog-datadog-api-key --project="$PROJECT_ID" --data-file=-
+gh variable set DD_RUM_APPLICATION_ID --repo eyston/storedog
+gh variable set DD_RUM_CLIENT_TOKEN --repo eyston/storedog
+```
+
+For key rotation, add a new version to the same secret and rerun the deploy for the current `main` SHA. Wait for both Agent rollouts and verify delivery before revoking the old key. Changing either browser variable takes effect on the next deploy, including a rerun of the same revision.
+
+**Verify in Datadog** under shopper traffic. Look for container CPU on the `storedog` cluster, service logs and APM requests under `env:production`, Postgres integration metrics, and browser sessions in the Storedog RUM application. Pod readiness and an accepted API key alone do not prove intake. For Agent diagnostics, run `kubectl -n datadog exec daemonset/datadog-agent -c agent -- agent status`.
 
 [Datadog Kubernetes installation](https://docs.datadoghq.com/containers/kubernetes/installation/) · [Postgres integration](https://docs.datadoghq.com/integrations/postgres/)
