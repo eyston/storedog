@@ -45,7 +45,8 @@ spec:
                   "host": "%%host%%",
                   "port": "5432",
                   "username": "datadog",
-                  "password": "%%env_PG_PASSWORD%%"
+                  "password": "%%env_PG_PASSWORD%%",
+                  "tags": ["kube_cluster_name:storedog"]
                 }
               ]
             }
