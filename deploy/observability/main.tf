@@ -68,7 +68,7 @@ resource "datadog_synthetics_test" "public_sign_in" {
   message   = "The public Storedog catalog should return the Google Identity-Aware Proxy sign-in redirect to a signed-out visitor."
   request_definition {
     method  = "GET"
-    url     = "https://storedog.eyston.net/products"
+    url     = local.catalog_url
     timeout = 15
   }
   assertion {
