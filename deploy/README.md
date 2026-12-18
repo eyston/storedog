@@ -107,12 +107,18 @@ The Datadog permissions are `gcp_configuration_read` to read accounts, `gcp_conf
 
 ### Manage the storefront alerts and public sign-in check
 
-The [observability stack](./observability/main.tf) counts NGINX access logs by HTTP status, alerts on elevated 4xx and 5xx responses, and tests the public catalog's redirect to Google sign-in every 15 minutes. It uses the same Datadog provider credentials and GCS bucket as the cloud integration above, with a separate state prefix.
+The [observability stack](./observability/main.tf) counts NGINX access logs by HTTP status and alerts on elevated 4xx and 5xx responses. Two external tests run every 15 minutes. The signed-out test checks the redirect to Google sign-in. The [authenticated test](./observability/catalog.tf) signs a five-minute JWT, requests `/products` through IAP, and checks for HTTP 200 and a product link in the HTML.
+
+Apply the IAP stack first. For a new org, provision a Google signing key for its `storedog-catalog-probe` service account. Transfer the PEM private key directly into an obfuscated Synthetics global variable named `STOREDOG_CATALOG_IAP_SIGNING_KEY`. Tag the variable `gcp_key_id:<Google key ID>`. Terraform reads the variable ID and tag; the private key stays outside Terraform. Creating the variable through OAuth needs `synthetics_global_variable_write`, and planning the stack needs `synthetics_global_variable_read`.
+
+Use the same Datadog provider credentials, project ID, and GCS bucket as the cloud integration above. The stack has its own state prefix.
 
 ```sh
 terraform -chdir=deploy/observability init -backend-config="bucket=$STATE_BUCKET"
 terraform -chdir=deploy/observability plan -out=observability.tfplan
 terraform -chdir=deploy/observability apply observability.tfplan
 ```
+
+To rotate the signing key, replace the obfuscated value and its key-ID tag together, apply this stack, and verify a successful catalog test before revoking the old Google key.
 
 Astra's existing resources are already in state. When adopting these checks in another org that has the automatic NGINX pack, import its existing 4xx and 5xx monitor IDs before applying to keep their links and avoid duplicates.
