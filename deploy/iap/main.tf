@@ -85,6 +85,21 @@ resource "google_iap_web_backend_service_iam_member" "shoppers" {
   member              = "domain:${var.workspace_domain}"
 }
 
+resource "google_service_account" "catalog_probe" {
+  account_id   = "storedog-catalog-probe"
+  display_name = "Storedog public catalog synthetic test"
+}
+
+resource "google_iap_web_backend_service_iam_member" "catalog_probe" {
+  web_backend_service = google_compute_backend_service.store.name
+  role                = "roles/iap.httpsResourceAccessor"
+  member              = "serviceAccount:${google_service_account.catalog_probe.email}"
+  condition {
+    title      = "catalog_page"
+    expression = "request.host == 'storedog.eyston.net' && request.path == '/products'"
+  }
+}
+
 resource "google_compute_url_map" "store" {
   name            = "storedog-https"
   default_service = google_compute_backend_service.store.id
