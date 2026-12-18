@@ -104,3 +104,15 @@ terraform -chdir=deploy/gcp-integration apply integration.tfplan
 The Datadog permissions are `gcp_configuration_read` to read accounts, `gcp_configurations_manage` to register the account, and `gcp_configuration_edit` to create a Datadog principal. Verify the monitoring account with `GET /api/v2/integration/gcp/accounts`, then look for `gcp.loadbalancing.https.request_count{project_id:YOUR_PROJECT_ID}` as traffic reaches the public load balancer.
 
 [Google Cloud integration](https://docs.datadoghq.com/integrations/google-cloud-platform/) · [Datadog Terraform provider](https://registry.terraform.io/providers/DataDog/datadog/latest/docs/resources/integration_gcp_sts)
+
+### Manage the storefront alerts and public sign-in check
+
+The [observability stack](./observability/main.tf) counts NGINX access logs by HTTP status, alerts on elevated 4xx and 5xx responses, and tests the public catalog's redirect to Google sign-in every 15 minutes. It uses the same Datadog provider credentials and GCS bucket as the cloud integration above, with a separate state prefix.
+
+```sh
+terraform -chdir=deploy/observability init -backend-config="bucket=$STATE_BUCKET"
+terraform -chdir=deploy/observability plan -out=observability.tfplan
+terraform -chdir=deploy/observability apply observability.tfplan
+```
+
+Astra's existing resources are already in state. When adopting these checks in another org that has the automatic NGINX pack, import its existing 4xx and 5xx monitor IDs before applying to keep their links and avoid duplicates.
