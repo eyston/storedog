@@ -34,6 +34,8 @@ resource "datadog_monitor" "nginx_5xx" {
   message             = "Storedog's production proxy returned at least five HTTP 5xx responses in five minutes. Open the matching NGINX access logs and group by HTTP status and route."
   tags                = local.nginx_tags
   require_full_window = false
+  # The error series is sparse. A window with no 5xx events clears this alert.
+  on_missing_data = "resolve"
   monitor_thresholds {
     critical = 5
   }
