@@ -86,3 +86,21 @@ For key rotation, add a new version to the same secret and rerun the deploy for 
 **Verify in Datadog** under shopper traffic. Look for container CPU on the `storedog` cluster, service logs and APM requests under `env:production`, Postgres integration metrics, and browser sessions in the Storedog RUM application. Pod readiness and an accepted API key alone do not prove intake. For Agent diagnostics, run `kubectl -n datadog exec daemonset/datadog-agent -c agent -- agent status`.
 
 [Datadog Kubernetes installation](https://docs.datadoghq.com/containers/kubernetes/installation/) · [Postgres integration](https://docs.datadoghq.com/integrations/postgres/)
+
+### Connect the GCP project to Datadog
+
+The [cloud integration stack](./gcp-integration/main.tf) collects project resource inventory and Google Cloud metrics, including request counts and backend latency for the HTTPS load balancer. Apply it after `deploy/gke`. It uses the existing state bucket, a dedicated Google service account, and Datadog service account impersonation.
+
+With Google application-default credentials and a named `pup` session for the target Datadog org, run:
+
+```sh
+export DD_ORG="YOUR_PUP_SESSION" DD_ORG_UUID="YOUR_DATADOG_ORG_UUID" DD_USE_PUP=true
+export TF_VAR_project_id="$PROJECT_ID"
+terraform -chdir=deploy/gcp-integration init -backend-config="bucket=$STATE_BUCKET"
+terraform -chdir=deploy/gcp-integration plan -out=integration.tfplan
+terraform -chdir=deploy/gcp-integration apply integration.tfplan
+```
+
+The Datadog permissions are `gcp_configuration_read` to read accounts, `gcp_configurations_manage` to register the account, and `gcp_configuration_edit` to create a Datadog principal. Verify the monitoring account with `GET /api/v2/integration/gcp/accounts`, then look for `gcp.loadbalancing.https.request_count{project_id:YOUR_PROJECT_ID}` as traffic reaches the public load balancer.
+
+[Google Cloud integration](https://docs.datadoghq.com/integrations/google-cloud-platform/) · [Datadog Terraform provider](https://registry.terraform.io/providers/DataDog/datadog/latest/docs/resources/integration_gcp_sts)
