@@ -9,12 +9,11 @@ module Spree
       # Get caller information for debugging
       caller_info = caller_locations(1, 1).first
 
-      puts({
+      event = {
         message: "Order completed successfully",
         event: 'checkout_success',
         id: self.id,
         order_number: self.number,
-        user_email: self.email,
         order_total: self.total,
         state: self.state,
         timestamp: self.completed_at,
@@ -28,7 +27,9 @@ module Spree
         caller_file: caller_info&.path,
         caller_line: caller_info&.lineno,
         caller_method: caller_info&.label
-      }.to_json)
+      }
+      event.merge!(Datadog::Tracing.correlation.to_h) if Datadog.configuration.tracing.log_injection
+      puts event.to_json
     end
   end
 
